@@ -53,7 +53,7 @@ AI Service không ghi PostgreSQL và không nhận vai trò chấm mã. Response
 | POST `/internal/ai/analyze-complexity` | problem_title, target_complexity, language, source_code, verdict, subtask_timings | detected_complexity, target_complexity, bottleneck_summary, socratic_hint, guiding_questions, model_version |
 | GET `/health` | Không có body | status, service, mock_ai |
 
-Hai POST dùng `Content-Type: application/json` và `X-Internal-API-Key`. Đề xuất bảo vệ `/health` bằng cùng header để khớp README hiện có; chốt healthcheck với người cấu hình Compose trước T13. Không đưa key vào URL.
+Hai POST dùng `Content-Type: application/json` và `X-Internal-API-Key`. Đề xuất chốt: `/health` **không** yêu cầu key, chỉ trả status/service/mock_ai và không lộ cấu hình, để healthcheck Docker không cần giữ secret; chờ Nam (Compose) và Khánh xác nhận. Không đưa key vào URL. Hợp đồng đầy đủ, gồm cả các response lỗi, nằm trong [`services/ai-service/openapi.yaml`](../../../services/ai-service/openapi.yaml).
 
 Giới hạn request theo schema hiện tại: 1–4 tags, difficulty 800–3500, time limit 500–10000 ms và memory 64–1024 MB. Language phân tích: cpp17/cpp20/python3. Guiding questions: 1–4 câu.
 
@@ -74,13 +74,13 @@ Phân tích timings phải xét trường hợp TLE là quan sát bị chặn b�
 | Model trả JSON/schema sai | Không chuyển response lỗi thành candidate thành công |
 | Hết retry | Dừng, báo lỗi rõ ràng để Gateway xử lý job |
 
-Không retry lỗi input/auth. Đề xuất hiểu MAX_RETRIES là số lần gọi lại sau lần đầu; chốt rõ trong README và tests T13. Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline.
+Không retry lỗi input/auth. `MAX_RETRIES` là số lần gọi lại **sau** lần đầu (`3` nghĩa là tối đa 4 lần gọi provider). Mỗi request có tổng deadline: `ANALYZE_DEADLINE_MS=25000` vì `/analyze` là lời gọi đồng bộ của API public, và `GENERATE_DEADLINE_MS=90000` vì sinh đề chạy trong job bất đồng bộ. Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline. Output sai schema không được hỏi lại model ở P0, để tiết kiệm quota.
 
-Mã lỗi nội bộ cho timeout/invalid output/upstream và mapping sang job/public error cần chốt với Khánh. Không mặc định các lỗi provider trùng mã public OpenAPI. Phần thiết kế này chưa thay đổi error contract hiện hành.
+Mã lỗi nội bộ đề xuất: `UNAUTHORIZED` (401), `VALIDATION_ERROR` / `UNSATISFIABLE_REQUEST` (422), `INVALID_MODEL_OUTPUT` (502), `UPSTREAM_RATE_LIMITED` / `UPSTREAM_UNAVAILABLE` (503 kèm Retry-After), `UPSTREAM_TIMEOUT` (504) và `INTERNAL_ERROR` (500). Envelope giống `ErrorResponse` public, có thêm `retryable`. Bảng mapping sang job/public error nằm trong [README AI Service](../../../services/ai-service/README.md) và chờ Khánh xác nhận. Phần này không thay đổi error contract public hiện hành.
 
 ## 8. Các điểm cần review
 1. Chấp nhận FastAPI và cách khóa môi trường T13.
-2. Xác thực `/health` và cách healthcheck lấy key an toàn.
-3. Error mapping, retry semantics, timeout và request-size limits.
+2. Xác nhận `/health` không cần key (đề xuất ở mục 5).
+3. Xác nhận error mapping, retry semantics và deadline (đề xuất ở mục 7); request-size limits vẫn còn mở.
 4. Model ID/quota thật và chính sách fallback có nhãn.
 5. Hợp đồng metadata/log correlation không làm đổi API public.
