@@ -14,10 +14,11 @@ COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev
 
-COPY app ./app
-COPY schemas ./schemas
-
 RUN useradd --system --uid 10001 --no-create-home aiservice
+# --chown: source files may be mode 700 on the host (e.g. exFAT drives), which the
+# non-root user could not read if copied as root.
+COPY --chown=aiservice:aiservice app ./app
+COPY --chown=aiservice:aiservice schemas ./schemas
 USER aiservice
 
 ENV PATH="/app/.venv/bin:$PATH" \
