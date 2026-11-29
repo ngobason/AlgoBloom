@@ -1,6 +1,7 @@
 """App factory. Run with: uvicorn app.main:app --host 0.0.0.0 --port 8001"""
 
 import logging
+from functools import cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -65,10 +66,15 @@ def create_app(
     return app
 
 
+@cache
+def _app_from_env() -> FastAPI:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    return create_app()
+
+
 def __getattr__(name: str) -> FastAPI:
-    # Lazy module attribute so `uvicorn app.main:app` builds the app from the environment,
+    # Lazy module attribute so `uvicorn app.main:app` builds the app (once) from the environment,
     # while tests import create_app without needing INTERNAL_API_KEY set.
     if name == "app":
-        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-        return create_app()
+        return _app_from_env()
     raise AttributeError(name)
