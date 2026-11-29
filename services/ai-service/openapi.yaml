@@ -14,10 +14,10 @@ info:
     - Response examples below are **mock fixtures** (`model_version: mock-fixture-v1`), not live model
       output. Live-provider evidence is tracked in issue #12.
 servers:
-  - url: http://ai-service:8001
-    description: Internal Docker network (Week 13+)
   - url: http://localhost:4011
-    description: Prism mock server (docker-compose.mock.yml)
+    description: 'Prism mock: npx @stoplight/prism-cli@5 mock services/ai-service/openapi.yaml -p 4011'
+  - url: http://ai-service:8001
+    description: Internal Docker network, reachable only from Gateway (Week 13+)
 security:
   - InternalApiKey: []
 tags:

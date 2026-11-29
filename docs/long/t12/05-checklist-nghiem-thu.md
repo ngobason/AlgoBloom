@@ -20,7 +20,7 @@ Mục tiêu trước mắt: hoàn thành thiết kế và evidence của #3. Cá
 - [ ] Response generation thật + model/config/time + validation output. (Chuyển sang #12.)
 - [ ] Response analysis thật + model/config/time + validation output. (Chuyển sang #12.)
 - [ ] Nhận xét consistency, tiers, Socratic hint và giới hạn correctness trên response thật (#12). Với mock fixture: ví dụ sinh đề trong `openapi.yaml` nội bộ đã chạy thật (đúng 2 sample, khớp brute force trên 300 test ngẫu nhiên nhỏ, generator tái lập theo seed).
-- [ ] Examples OpenAPI đã review với Khánh: ví dụ `/analyze` đã sửa cho khớp timings và không lộ lời giải; chờ Khánh review.
+- [ ] Examples OpenAPI đã review với Khánh: ví dụ `/analyze` trong `contracts/openapi.yaml` (file của Khánh) còn suy luận Big-O chưa khớp timings và gợi ý lộ hướng giải; Long góp ý cho Khánh qua comment kèm bản sửa đề xuất; Khánh quyết định có sửa hay không.
 - [x] Swagger/Prism chạy được và có ba operations minh họa luồng consumer: ảnh `docs/evidence/01..06-*.png` (PR #27). Hợp đồng AI nội bộ chạy được bằng Prism 5 (health 200, thiếu key 401, sinh đề 200, input sai 422, analyze 200, 503 kèm Retry-After).
 - [x] Bằng chứng contribution, phần slide nhóm và báo cáo tiến độ đã cập nhật: PR #23, slide 5–7 trong `docs/presentation/AlgoBloom_W12_Slide.pptx`, báo cáo nhóm `docs/progress-report-w12.md`.
 

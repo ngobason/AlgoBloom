@@ -13,8 +13,9 @@ Owner: **Long** (AI Pedagogical Service)
 
 ## Internal HTTP Contract
 
-Full contract: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1, `$ref`s the JSON Schemas in `schemas/`). Mock it with
-`docker compose -f docker-compose.mock.yml up` → Prism at http://localhost:4011, Swagger UI at http://localhost:8081.
+Full contract: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1, `$ref`s the JSON Schemas in `schemas/`). Mock it from the
+repo root with `npx @stoplight/prism-cli@5 mock services/ai-service/openapi.yaml -p 4011` → http://localhost:4011.
+(Adding it to `docker-compose.mock.yml` is up to Nam; a ready-to-paste snippet is proposed to him in a comment.)
 Response examples there are labelled mock fixtures (`model_version: mock-fixture-v1`).
 
 ### 1. `POST /internal/ai/generate-problem`
