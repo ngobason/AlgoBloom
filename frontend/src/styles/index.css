@@ -1,0 +1,139 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #183b30;
+  background: #f5f8f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+.start-page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(1.5rem, 6vw, 5rem);
+}
+
+.welcome {
+  width: min(100%, 48rem);
+}
+
+.brand {
+  margin: 0 0 2.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.intro {
+  max-width: 36rem;
+  margin: 1.5rem 0 0;
+  color: #4d665a;
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+button, input, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: 0.65; }
+a { color: #174c3c; }
+:focus-visible { outline: 3px solid #327557; outline-offset: 4px; }
+.primary-button, .secondary-button {
+  display: inline-flex; justify-content: center; align-items: center;
+  min-height: 46px; padding: 0.7rem 1.25rem; border-radius: 0.6rem;
+  border: 1px solid #174c3c; text-decoration: none; font-weight: 600;
+}
+.primary-button { background: #174c3c; color: #fff; }
+.primary-button:hover:not(:disabled) { background: #103e30; }
+.secondary-button { background: transparent; color: #174c3c; }
+.start-actions { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; }
+.auth-layout {
+  min-height: 100svh; max-width: 1280px; margin: auto;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+  gap: clamp(2rem, 6vw, 6rem); padding: clamp(1.5rem, 5vw, 4rem);
+}
+.auth-intro h1 { font-size: clamp(2rem, 4vw, 3.4rem); }
+.auth-intro .text-button { margin-top: 2rem; }
+.auth-card { background: #fff; padding: clamp(1.5rem, 3vw, 2.5rem); border: 1px solid #dce5dd; border-radius: 1.2rem; box-shadow: 0 10px 40px #183b3008; }
+h2 { font-size: 1.75rem; line-height: 1.25; margin: 0.4rem 0 0.75rem; }
+.eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; color: #4d665a; }
+.muted, .field-help { color: #4d665a; line-height: 1.5; }
+fieldset { border: 0; margin: 1.75rem 0 0; padding: 0; min-width: 0; }
+.field { display: grid; gap: 0.5rem; margin-bottom: 1.25rem; }
+.field label { font-size: 0.95rem; font-weight: 600; }
+.field input, .field select { width: 100%; min-height: 46px; padding: 0.7rem 0.8rem; border: 1px solid #a4b5aa; border-radius: 0.5rem; color: #183b30; background: #fff; }
+.field [aria-invalid="true"] { border-color: #a12c32; }
+.field-error, .field-help { margin: 0; font-size: 0.875rem; }
+.field-error { color: #9b2530; }
+.form-error { color: #86202a; background: #fff0f1; border: 1px solid #edc6cb; padding: 0.8rem; border-radius: 0.5rem; line-height: 1.5; }
+form .primary-button { width: 100%; }
+form > .field-help { margin-top: 0.75rem; }
+.text-button { border: 0; background: transparent; padding: 0.25rem 0; color: #174c3c; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.switch-form { margin: 1.5rem 0 0; text-align: center; color: #4d665a; }
+.dashboard { width: min(100%, 1120px); margin: auto; padding: clamp(1.5rem, 5vw, 4rem); }
+.dashboard-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 3rem; }
+.dashboard-header .brand { margin: 0; }
+.dashboard h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.session-status { color: #286442; }
+.session-details { display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; margin: 2rem 0; }
+.session-details dt { font-size: 0.875rem; color: #4d665a; }
+.session-details dd { margin: 0.5rem 0 0; overflow-wrap: anywhere; }
+.upcoming { background: #fff; border: 1px dashed #a4b5aa; border-radius: 1rem; padding: 1.5rem; }
+.upcoming p { line-height: 1.6; }
+.account-nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+.account-nav [aria-current="page"] { font-weight: 700; text-underline-offset: 5px; }
+.studio-page { max-width: 1440px; margin: auto; padding: clamp(1.5rem, 4vw, 3rem); }
+.studio-page h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.studio-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 2rem; align-items: start; }
+.studio-panel { min-width: 0; border: 1px solid #dce5dd; background: #fff; border-radius: 1rem; padding: clamp(1.25rem, 3vw, 2rem); }
+.studio-sidebar { display: grid; gap: 1.5rem; min-width: 0; }
+.studio-panel h2 { font-size: 1.4rem; }
+.studio-panel p { line-height: 1.6; }
+.studio-panel legend { font-weight: 600; }
+.generate-button { margin-top: 0.75rem; }
+.job-details { display: grid; gap: 0.5rem; }
+.job-details dt { color: #4d665a; font-size: 0.875rem; }
+.job-details dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.studio-panel fieldset { margin-top: 1rem; }
+.tag-options { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0 1.5rem; }
+.tag-option { display: flex; align-items: center; gap: 0.65rem; padding: 0.75rem; border: 1px solid #a4b5aa; border-radius: 0.5rem; cursor: pointer; overflow-wrap: anywhere; }
+.tag-option input { accent-color: #174c3c; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.tag-option.is-selected { background: #edf5ed; border-color: #174c3c; }
+.tag-option small, .weakness-table small { display: block; color: #4d665a; margin-top: 0.25rem; }
+.studio-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; margin-top: 1.5rem; }
+.full-width { grid-column: 1 / -1; }
+.uuid-value { overflow-wrap: anywhere; font-size: 0.875rem; }
+.table-scroll { overflow-x: auto; margin-top: 1.25rem; }
+.weakness-table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+.weakness-table caption { text-align: left; margin-bottom: 0.75rem; color: #4d665a; }
+.weakness-table th, .weakness-table td { padding: 0.6rem; border-bottom: 1px solid #dce5dd; text-align: left; }
+.weakness-table thead { background: #f5f8f4; }
+@media (max-width: 1000px) { .studio-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .auth-layout { grid-template-columns: 1fr; gap: 1.75rem; }
+  .auth-intro .brand { margin-bottom: 1.25rem; }
+  .auth-intro h1 { font-size: 2rem; }
+  .auth-intro .intro { font-size: 1rem; }
+  .dashboard-header { margin-bottom: 2rem; }
+  .dashboard-header { align-items: flex-start; flex-direction: column; }
+  .account-nav { gap: 1rem; }
+  .studio-fields { grid-template-columns: minmax(0, 1fr); }
+}

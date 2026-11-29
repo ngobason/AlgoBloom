@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "./.test-build",
+    "rootDir": "."
+  },
+  "include": ["tests/**/*.test.ts", "tests/**/*.test.tsx"]
+}

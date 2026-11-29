@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.test-build/
+.npm-cache/
+*.tsbuildinfo
+*.local
+*.log
+
+# Private environment files; only a sanitized example may be tracked.
+.env
+.env.*
+!.env.example
