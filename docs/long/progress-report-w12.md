@@ -1,5 +1,7 @@
 # Báo cáo tiến độ T12 — AlgoBloom
 
+> **Ghi chú (29/11/2026):** Đây là bản nháp ngày 24/11 do Long soạn cho báo cáo nhóm, giữ lại để tham khảo. Bản chính thức là [`docs/progress-report-w12.md`](../progress-report-w12.md) (25/11) và [`AlgoBloom_W12_Progress_Report.pdf`](../presentation/AlgoBloom_W12_Progress_Report.pdf). Các trạng thái "chưa merge" bên dưới đã cũ: PR #20, #23 và #27 đều đã merge; #3 đã đóng và phần gọi model thật chuyển sang #12.
+
 **Mốc:** Design Review. **Cập nhật:** 24/11/2026. **Nhóm:** Nam, Khánh, Long, Sơn.
 
 **Repository:** [thep1ckaxe91/AlgoBloom](https://github.com/thep1ckaxe91/AlgoBloom).
