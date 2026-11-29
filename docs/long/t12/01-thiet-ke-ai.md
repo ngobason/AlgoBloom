@@ -84,3 +84,18 @@ Mã lỗi nội bộ đề xuất: `UNAUTHORIZED` (401), `VALIDATION_ERROR` / `U
 3. Xác nhận error mapping, retry semantics và deadline (đề xuất ở mục 7); request-size limits vẫn còn mở.
 4. Model ID/quota thật và chính sách fallback có nhãn.
 5. Hợp đồng metadata/log correlation không làm đổi API public.
+
+## 9. Rủi ro đã biết và phương án xử lý
+Rút ra từ việc rà soát các tình huống khó trên hợp đồng hiện tại (`contracts/openapi.yaml`, `contracts/redis-schemas.json`, `001_init.sql`). Mục này chỉ là đề xuất; không có mục nào được ghi là đã hiện thực.
+
+| # | Rủi ro | Ảnh hưởng | Phương án đề xuất | Phụ trách | Mốc |
+|---|---|---|---|---|---|
+| R1 | Reference C++ do AI sinh bị sai (ví dụ tràn `int`) nhưng vẫn chạy kịp thời gian | Judge lấy output của reference làm đáp án, nên học sinh làm đúng lại bị WA | `verify_jobs` hiện không gửi `sample_cases`. Đề xuất thêm trường này để Judge đối chiếu output của reference với ví dụ trong đề (P0); oracle brute force độc lập trên N nhỏ ở P1 (#16/#17) | Long + Nam | T13 (sample), P1 (oracle) |
+| R2 | Đề có nhiều đáp án đúng ("in ra một cách bất kỳ") | Judge so khớp chính xác nên đáp án đúng khác cách bị WA | Prompt yêu cầu output duy nhất; bước validate từ chối đề kiểu "bất kỳ". Checker riêng nằm ngoài P0 | Long | T13 |
+| R3 | Generator không tái lập theo seed, vượt constraints hoặc quá chậm ở N=10⁵ | Test không ổn định hoặc không hợp lệ | Judge chạy generator 2 lần cùng seed rồi so hash, có time limit riêng cho generator; AI kiểm tra `generator_code` đọc `sys.argv` | Nam + Long | T13 |
+| R4 | `/analyze` là lời gọi đồng bộ, còn retry/backoff có thể kéo dài | Vượt timeout của proxy hoặc client | `ANALYZE_DEADLINE_MS=25000`, timeout của Gateway lớn hơn deadline này; phương án thay thế là job bất đồng bộ `SUBMISSION_ANALYZE` (đổi hợp đồng public) | Long + Khánh | T13 |
+| R5 | Timings không đủ để kết luận: tier nhỏ dưới độ phân giải đo, tier TLE bị cắt ở time limit | Chẩn đoán Big-O sai hoặc quá tự tin | Coi TLE là cận dưới, dựa vào cấu trúc code, nêu giới hạn trong `bottleneck_summary`; có thể thêm trường `confidence` tùy chọn (đổi schema) | Long | T13 |
+| R6 | Python đúng thuật toán nhưng TLE vì dùng chung time limit với C++ | AI kết luận nhầm là thuật toán chưa tối ưu | Prompt dùng `language` và xét tỷ lệ tăng thời gian giữa các tier; time limit riêng theo ngôn ngữ cần nhóm quyết | Nhóm | T13 |
+| R7 | Prompt injection trong `source_code` hoặc gợi ý lộ lời giải | Lộ lời giải, sai nhiệm vụ | Prompt coi code là dữ liệu; bộ lọc output từ chối hint chứa code block, trả `INVALID_MODEL_OUTPUT` | Long | T13 |
+| R8 | Học sinh sửa vài ký tự để né cache và moi dần lời giải; cache không theo phiên bản đề/prompt | Tốn quota, gợi ý cũ sai sau khi đề đổi | Giới hạn số lần phân tích theo (học sinh, bài); khóa `ai_cache` thêm `problem_version` và `prompt_version` | Khánh + Long | T13 |
+| R9 | Quota Gemini Free Tier hoặc model ID không khả dụng | Không demo được với provider thật | `MOCK_AI=true` có nhãn, cache, deadline; xác minh `GEMINI_MODEL` thật trong #12 | Long | T13 (#12) |
