@@ -27,3 +27,9 @@ def test_defaults_match_env_example():
     assert (s.port, s.max_retries, s.base_backoff_ms) == (8001, 3, 1000)
     assert (s.analyze_deadline_ms, s.generate_deadline_ms) == (25_000, 90_000)
     assert s.mock_ai is True
+
+
+def test_config_errors_do_not_echo_secrets():
+    with pytest.raises(ValidationError) as exc:
+        Settings(internal_api_key="super-secret-internal", mock_ai=False, _env_file=None)
+    assert "super-secret-internal" not in str(exc.value)
