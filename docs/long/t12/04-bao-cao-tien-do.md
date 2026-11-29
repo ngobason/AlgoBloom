@@ -1,6 +1,6 @@
 # Báo cáo tiến độ T12 của Long
 
-Dự án: AlgoBloom. Người phụ trách: Long (`@LongSei`). Ngày: 24/11/2026.
+Dự án: AlgoBloom. Người phụ trách: Long (`@LongSei`). Ngày: 24/11/2026, cập nhật 29/11/2026.
 
 ## 1. Mục tiêu tuần
 Chuẩn bị thiết kế dịch vụ AI và hợp đồng có thể triển khai. Dịch vụ hỗ trợ sinh bài lập trình và phân tích độ phức tạp cùng gợi ý Socratic. Gateway là API consumer trực tiếp.
@@ -8,9 +8,9 @@ Chuẩn bị thiết kế dịch vụ AI và hợp đồng có thể triển kha
 ## 2. Phần đã chuẩn bị
 Đã xác định ranh giới AI/Gateway/Judge/Frontend. Hợp đồng hiện có gồm hai POST nội bộ cho generation và analysis, cùng endpoint health. Bốn JSON Schema mô tả request/response của hai chức năng.
 
-Đã chuẩn bị nhánh và PR T12–T15. Bản thiết kế T12 đề xuất Python FastAPI, giữ schema hiện có và tách model provider khỏi logic nghiệp vụ. Quyết định này còn chờ review; nó không chứng minh runtime đã hoàn thành.
+Đã chuẩn bị nhánh và PR T12–T15. Bản thiết kế T12 chọn Python FastAPI, giữ schema hiện có và tách model provider khỏi logic nghiệp vụ. Quyết định đã được review và merge trong PR #23 (`db22224`); nó không chứng minh runtime đã hoàn thành.
 
-Trong bộ tài liệu T12, đã bổ sung thiết kế lỗi/retry, prompt, hai mẫu input thủ công, kịch bản demo và checklist nghiệm thu. Các phần được đưa lên nhánh T12 bằng commit riêng trong PR #23 để review; chưa là bằng chứng chạy API hoặc hoàn thành #3.
+Trong bộ tài liệu T12, đã bổ sung thiết kế lỗi/retry, prompt, hai mẫu input thủ công, kịch bản demo và checklist nghiệm thu. Các phần đã được merge trong PR #23; đây chưa là bằng chứng chạy API thật. Sau review, bổ sung hợp đồng OpenAPI nội bộ có định nghĩa lỗi (`services/ai-service/openapi.yaml`), chạy được bằng Prism mock.
 
 ## 3. Phần chưa hoàn thành
 Chưa có bằng chứng từ hai lần gọi model thật cho sinh bài dp + binary-search và phân tích O(N²) TLE. Chưa xác nhận model ID/quota hoặc validate response thật. Chưa thay OpenAPI examples bằng payload đã kiểm chứng.
