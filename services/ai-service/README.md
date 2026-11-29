@@ -63,7 +63,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 62 tests, offline
+uv run pytest -q                          # 63 tests, offline
 cp .env.example .env                      # then set INTERNAL_API_KEY; keep MOCK_AI=true until #12
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
 
