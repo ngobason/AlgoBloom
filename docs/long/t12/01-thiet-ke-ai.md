@@ -79,11 +79,11 @@ Không retry lỗi input/auth. `MAX_RETRIES` là số lần gọi lại **sau** 
 Mã lỗi nội bộ đề xuất: `UNAUTHORIZED` (401), `VALIDATION_ERROR` / `UNSATISFIABLE_REQUEST` (422), `INVALID_MODEL_OUTPUT` (502), `UPSTREAM_RATE_LIMITED` / `UPSTREAM_UNAVAILABLE` (503 kèm Retry-After), `UPSTREAM_TIMEOUT` (504) và `INTERNAL_ERROR` (500). Envelope giống `ErrorResponse` public, có thêm `retryable`. Bảng mapping sang job/public error nằm trong [README AI Service](../../../services/ai-service/README.md) và chờ Khánh xác nhận. Phần này không thay đổi error contract public hiện hành.
 
 ## 8. Các điểm cần review
-1. Chấp nhận FastAPI và cách khóa môi trường T13.
+1. ~~Chấp nhận FastAPI~~ (đã chốt, PR #23); cách khóa môi trường làm trong #11.
 2. Xác nhận `/health` không cần key (đề xuất ở mục 5).
 3. Xác nhận error mapping, retry semantics và deadline (đề xuất ở mục 7); request-size limits vẫn còn mở.
 4. Model ID/quota thật và chính sách fallback có nhãn.
-5. Hợp đồng metadata/log correlation không làm đổi API public.
+5. Log correlation: đề xuất header tùy chọn `X-Request-ID` trong hợp đồng nội bộ, không đổi API public.
 
 ## 9. Rủi ro đã biết và phương án xử lý
 Rút ra từ việc rà soát các tình huống khó trên hợp đồng hiện tại (`contracts/openapi.yaml`, `contracts/redis-schemas.json`, `001_init.sql`). Mục này chỉ là đề xuất; không có mục nào được ghi là đã hiện thực.
