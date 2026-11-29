@@ -31,8 +31,13 @@ _REQUIRED_RE = re.compile(r"^'(?P<name>[^']+)' is a required property$")
 
 
 @lru_cache
+def load(name: str) -> dict[str, Any]:
+    return json.loads((SCHEMA_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def _validator(name: str) -> Draft202012Validator:
-    schema = json.loads((SCHEMA_DIR / f"{name}.schema.json").read_text(encoding="utf-8"))
+    schema = load(name)
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
 

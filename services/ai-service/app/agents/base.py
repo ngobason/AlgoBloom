@@ -1,0 +1,53 @@
+"""Shared steps: call the model with retry, parse JSON, validate against the contract."""
+
+import copy
+import json
+import logging
+from typing import Any
+
+from app import schemas
+from app.errors import AIErrorCode, AIServiceError, ErrorDetail
+from app.llm_client import LLMClient, LLMRequest, RetryPolicy, call_with_retry
+
+log = logging.getLogger("algobloom.ai.agents")
+
+
+def output_schema(response_schema_name: str, service_owned: tuple[str, ...]) -> dict[str, Any]:
+    """Response schema minus the fields the service fills itself (sent to the model)."""
+    schema = copy.deepcopy(schemas.load(response_schema_name))
+    schema.pop("$schema", None)
+    schema["required"] = [f for f in schema["required"] if f not in service_owned]
+    for f in service_owned:
+        schema["properties"].pop(f, None)
+    return schema
+
+
+def invalid_output(details: list[ErrorDetail]) -> AIServiceError:
+    return AIServiceError(
+        AIErrorCode.INVALID_MODEL_OUTPUT, "Model output failed response validation.", details
+    )
+
+
+class Agent:
+    def __init__(self, llm: LLMClient, policy: RetryPolicy, deadline_ms: int):
+        self.llm = llm
+        self.policy = policy
+        self.deadline_ms = deadline_ms
+
+    async def ask_json(self, request: LLMRequest) -> dict[str, Any]:
+        deadline = self.policy.clock() + self.deadline_ms / 1000
+        raw = await call_with_retry(lambda: self.llm.complete_json(request), self.policy, deadline)
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            raise invalid_output([ErrorDetail("body", "model output is not valid JSON")]) from None
+        if not isinstance(data, dict):
+            raise invalid_output([ErrorDetail("body", "model output is not a JSON object")])
+        return data
+
+    def check(self, response_schema_name: str, response: dict[str, Any], extra: list[ErrorDetail]) -> None:
+        details = schemas.validate(response_schema_name, response) + extra
+        if details:
+            log.warning("invalid model output task=%s fields=%s", response_schema_name,
+                        sorted({d.field for d in details}))
+            raise invalid_output(details)
