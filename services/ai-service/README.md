@@ -5,7 +5,7 @@ Owner: **Long** (AI Pedagogical Service)
 ## Architectural Role
 - **Internal-Only Service:** Not exposed to the public internet or Frontend SPA. Only `services/gateway` calls this service over the internal Docker network.
 - **Authentication:** Every `/internal/ai/*` request MUST include `X-Internal-API-Key: <INTERNAL_API_KEY>`. Missing or invalid keys MUST return `401 Unauthorized` without calling the model provider. `GET /health` is an unauthenticated liveness probe that exposes no configuration or secrets, so Docker healthchecks do not need the key.
-- **Model:** `gemini-3.8-flash` (Free Tier) configured with strict JSON Schema output matching `schemas/*.schema.json`.
+- **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, not yet verified against the live API). The live Gemini client and its structured JSON output land in #12; until then the service runs with `MOCK_AI=true` only.
 - **Resilience:**
   - Exponential backoff with jitter on upstream `429 Too Many Requests` / `503`.
   - Deterministic `MOCK_AI=true` mode returning valid, realistic fixtures for local development and CI without consuming Gemini quota.
@@ -33,7 +33,7 @@ Response examples there are labelled mock fixtures (`model_version: mock-fixture
 ### 3. `GET /health`
 - No API key. Returns `200 OK` `{ "status": "ok", "service": "algobloom-ai-service", "mock_ai": true|false }`.
 
-## Errors, retry and deadlines (proposed — pending confirmation with Gateway/Khánh)
+## Errors, retry and deadlines (implemented in #11; codes and Gateway mapping still pending confirmation with Khánh)
 All errors use the same envelope as the public Gateway `ErrorResponse`, plus `retryable`:
 `{ "error": { "code", "message", "details": [], "request_id", "retryable" } }`.
 
@@ -57,9 +57,37 @@ The public `ErrorBody.code` enum has no 502/503/504 equivalents; adding a public
 - Invalid model output is not re-asked in P0 (to save quota); it returns `502` with `retryable: true`.
 - Each request has a total deadline: `ANALYZE_DEADLINE_MS` (default 25000, because `/analyze` is a synchronous public call) and `GENERATE_DEADLINE_MS` (default 90000, an async job). Gateway's HTTP client timeout must exceed these by a margin.
 
+## Run, test and build (#11)
+Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` and installed into a local `.venv`, never globally.
+
+```bash
+cd services/ai-service
+uv sync                                   # Python 3.12 + locked dependencies (dev included)
+uv run pytest -q                          # 62 tests, offline
+cp .env.example .env                      # then set INTERNAL_API_KEY; keep MOCK_AI=true until #12
+uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
+
+docker build -t algobloom-ai-service .
+docker run --rm -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
+```
+
+Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the agents without touching routes:
+
+| Module | Responsibility |
+|---|---|
+| `app/config.py` | Settings from the environment; secrets as `SecretStr` |
+| `app/schemas.py` | Loads `schemas/*.schema.json`, field-level errors, tier business rules |
+| `app/security.py` | `X-Internal-API-Key` check (constant time), `X-Request-ID`, access log without headers |
+| `app/llm_client/` | `LLMClient` interface, retry/backoff policy, `MockLLMClient` (fixtures = `openapi.yaml` examples) |
+| `app/agents/` | Prompts, one model call per request, output validation; fills `model_version` and echoes `target_complexity` |
+| `app/routes/` | `/health`, `/internal/ai/*`; request validation before any model call |
+| `app/errors.py` | `AIErrorResponse` envelope and code → HTTP status / `retryable` |
+
+`MOCK_AI=true` returns the same JSON as the Prism mock on port 4011, so Gateway can switch between them without changes.
+
 ## Caching Boundary Note
 PostgreSQL hash caching (`ai_cache` keyed on `(problem_id, source_code_sha256)`) is owned and checked by **Core Gateway** (`services/gateway`) *before* calling `/internal/ai/analyze-complexity`. This keeps `services/ai-service` stateless with zero database dependencies.
 
 
 ## T12 implementation stack decision (merged in PR #23)
-Choose **Python FastAPI** for the MVP AI Service; keep the existing internal HTTP/JSON Schema contract. See [decision record](../../docs/long/ai-service-stack-decision.md) and [four-week plan](../../docs/long/versions/README.md). Runtime/dependency pinning is implemented in T13 (#11). Issue #3 is closed; real model availability and live payload validation were moved into the DoD of #12. This decision does not mark #11 or #12 complete.
+Choose **Python FastAPI** for the MVP AI Service; keep the existing internal HTTP/JSON Schema contract. See [decision record](../../docs/long/ai-service-stack-decision.md) and [four-week plan](../../docs/long/versions/README.md). Runtime and dependencies are pinned in `pyproject.toml` / `uv.lock` (#11). Issue #3 is closed; real model availability and live payload validation were moved into the DoD of #12. This decision does not mark #11 or #12 complete.
