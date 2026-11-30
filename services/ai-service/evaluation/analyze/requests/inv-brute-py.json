@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Inversions",
+  "target_complexity": "O(N log N)",
+  "language": "python3",
+  "source_code": "import sys\n\ndata = sys.stdin.read().split()\nn = int(data[0])\na = [int(x) for x in data[1:1 + n]]\ncnt = 0\nfor i in range(n):\n    for j in range(i + 1, n):\n        if a[i] > a[j]:\n            cnt += 1\nprint(cnt)\n",
+  "verdict": "TLE",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 9,
+      "memory_kb": 9224
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 49,
+      "memory_kb": 9224
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 0
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 0
+    }
+  ]
+}
