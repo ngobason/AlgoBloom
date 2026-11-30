@@ -1,14 +1,14 @@
 {
   "cases": {
     "distinct-linear-scan-py": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
-        "AC 10ms [10, 10, 10]",
-        "AC 13ms [12, 13, 13]",
-        "AC 364ms [377, 363, 364]",
+        "AC 8ms [8, 8, 9]",
+        "AC 12ms [12, 12, 12]",
+        "AC 364ms [364, 352, 364]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -19,7 +19,7 @@
       }
     },
     "distinct-set": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -27,7 +27,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 2ms [2, 2, 2]",
-        "AC 24ms [24, 22, 32]"
+        "AC 20ms [20, 20, 19]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -37,14 +37,14 @@
       }
     },
     "inv-brute": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 17ms [17, 19, 17]",
+        "AC 17ms [17, 17, 17]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -55,13 +55,13 @@
       }
     },
     "inv-brute-py": {
-      "built_utc": "2026-11-30T13:38:23+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 9ms [9, 9, 9]",
-        "AC 49ms [48, 49, 50]",
+        "AC 50ms [47, 51, 50]",
         "TLE 1001ms [1001, 1001, 1001]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
@@ -73,15 +73,15 @@
       }
     },
     "inv-merge": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 1ms [1, 1, 1]",
-        "AC 11ms [18, 11, 11]"
+        "AC 1ms [2, 1, 1]",
+        "AC 11ms [11, 11, 11]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -91,7 +91,7 @@
       }
     },
     "inv-sort-in-loop": {
-      "built_utc": "2026-11-30T13:38:23+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -109,7 +109,7 @@
       }
     },
     "inv-sorted-insert": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -127,7 +127,7 @@
       }
     },
     "lis-nlogn": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -135,7 +135,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 8ms [8, 9, 8]"
+        "AC 8ms [8, 8, 8]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -145,14 +145,14 @@
       }
     },
     "lis-quadratic": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 109ms [107, 113, 109]",
+        "AC 107ms [107, 112, 106]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -163,14 +163,14 @@
       }
     },
     "ng-naive": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 17ms [17, 18, 17]",
+        "AC 17ms [17, 17, 17]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -181,7 +181,7 @@
       }
     },
     "ng-stack": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -199,7 +199,7 @@
       }
     },
     "primes-trial": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -207,7 +207,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 4ms [4, 6, 3]"
+        "AC 3ms [3, 3, 3]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -217,7 +217,7 @@
       }
     },
     "rsq-blocks": {
-      "built_utc": "2026-11-30T13:38:23+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -225,7 +225,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 3ms [3, 3, 3]",
-        "AC 41ms [41, 44, 41]"
+        "AC 41ms [41, 41, 43]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -235,7 +235,7 @@
       }
     },
     "rsq-naive": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -253,14 +253,14 @@
       }
     },
     "rsq-naive-py": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
-        "AC 8ms [8, 8, 9]",
-        "AC 11ms [11, 11, 11]",
-        "AC 283ms [283, 274, 288]",
+        "AC 8ms [9, 8, 8]",
+        "AC 12ms [11, 12, 12]",
+        "AC 281ms [281, 276, 283]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -271,7 +271,7 @@
       }
     },
     "rsq-prefix": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -279,7 +279,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 2ms [2, 2, 2]",
-        "AC 18ms [22, 18, 18]"
+        "AC 16ms [16, 16, 16]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -289,7 +289,7 @@
       }
     },
     "stairs-matrix": {
-      "built_utc": "2026-11-30T13:38:23+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -307,7 +307,7 @@
       }
     },
     "stairs-recursive": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -325,7 +325,7 @@
       }
     },
     "sub-binsearch": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -343,14 +343,14 @@
       }
     },
     "sub-quadratic": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 31ms [31, 34, 29]",
+        "AC 25ms [25, 25, 25]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -361,7 +361,7 @@
       }
     },
     "sub-two-pointers": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -379,7 +379,7 @@
       }
     },
     "subset-dp": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -387,7 +387,7 @@
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
         "AC 4ms [4, 4, 4]",
-        "AC 68ms [68, 68, 70]"
+        "AC 68ms [68, 71, 67]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -397,14 +397,14 @@
       }
     },
     "subset-dp-py": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
-        "AC 14ms [14, 15, 14]",
-        "AC 26ms [26, 25, 30]",
-        "AC 492ms [492, 471, 493]",
+        "AC 14ms [14, 14, 14]",
+        "AC 27ms [27, 26, 27]",
+        "AC 497ms [529, 497, 485]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -415,7 +415,7 @@
       }
     },
     "subset-recursive": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
@@ -433,15 +433,15 @@
       }
     },
     "tri-counter-py": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 9ms [9, 9, 9]",
-        "AC 11ms [10, 11, 11]",
-        "AC 32ms [32, 32, 32]",
-        "AC 323ms [322, 325, 323]"
+        "AC 10ms [10, 10, 10]",
+        "AC 31ms [33, 31, 30]",
+        "AC 295ms [295, 306, 294]"
       ],
       "unstable_tiers": [],
       "sha256": {
@@ -451,13 +451,13 @@
       }
     },
     "tri-cubic": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
-        "AC 33ms [33, 33, 33]",
+        "AC 33ms [33, 34, 32]",
         "TLE 1001ms [1001, 1001, 1001]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
@@ -469,14 +469,14 @@
       }
     },
     "tri-quadratic": {
-      "built_utc": "2026-11-30T13:35:19+00:00",
+      "built_utc": "2026-11-30T14:07:38+00:00",
       "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
       "repeats": 3,
       "time_limit_ms": 1000,
       "tiers": [
         "AC 1ms [1, 1, 1]",
         "AC 1ms [1, 1, 1]",
-        "AC 34ms [34, 34, 36]",
+        "AC 33ms [33, 35, 33]",
         "TLE 1001ms [1001, 1001, 1001]"
       ],
       "unstable_tiers": [],
@@ -487,5 +487,5 @@
       }
     }
   },
-  "commit": "de9bccf-dirty"
+  "commit": "a5407da"
 }

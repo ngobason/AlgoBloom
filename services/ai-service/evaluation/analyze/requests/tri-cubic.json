@@ -24,14 +24,14 @@
       "max_n": 10000,
       "status": "TLE",
       "time_ms": 1001,
-      "memory_kb": 0
+      "memory_kb": 2836
     },
     {
       "tier": 4,
       "max_n": 100000,
       "status": "TLE",
       "time_ms": 1001,
-      "memory_kb": 0
+      "memory_kb": 3092
     }
   ]
 }

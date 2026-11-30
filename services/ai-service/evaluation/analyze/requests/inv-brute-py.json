@@ -16,22 +16,22 @@
       "tier": 2,
       "max_n": 1000,
       "status": "AC",
-      "time_ms": 49,
-      "memory_kb": 9224
+      "time_ms": 50,
+      "memory_kb": 9352
     },
     {
       "tier": 3,
       "max_n": 10000,
       "status": "TLE",
       "time_ms": 1001,
-      "memory_kb": 0
+      "memory_kb": 10816
     },
     {
       "tier": 4,
       "max_n": 100000,
       "status": "TLE",
       "time_ms": 1001,
-      "memory_kb": 0
+      "memory_kb": 20628
     }
   ]
 }

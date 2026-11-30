@@ -30,7 +30,7 @@
       "tier": 4,
       "max_n": 100000,
       "status": "AC",
-      "time_ms": 4,
+      "time_ms": 3,
       "memory_kb": 2956
     }
   ]
