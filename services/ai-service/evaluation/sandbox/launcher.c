@@ -9,10 +9,16 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 /* launcher [-t MS] [-c CPU_S] [-f BYTES] REPORT PROGRAM [ARGS...]
    Runs PROGRAM in its own process group with the given limits, kills the group when the wall
    limit passes or the program ends, and writes "maxrss signal exitcode wall_us timed_out" to
-   REPORT ("-" = stderr; the program's own stderr then goes to /dev/null). */
+   REPORT ("-" = stderr; the program's own stderr then goes to /dev/null). maxrss is in KB.
+   As PID 1 of a container it also kills and reaps every other process before reporting, and
+   takes the container's cgroup memory peak, so neither stray children nor unreaped workers can
+   hide memory or write a report of their own. */
 static volatile sig_atomic_t expired = 0;
 static void on_alarm(int sig) { (void)sig; expired = 1; }
 int main(int argc, char **argv) {
@@ -29,6 +35,9 @@ int main(int argc, char **argv) {
     char **cmd = argv + i + 1;
     int to_stderr = strcmp(report, "-") == 0;
     struct timespec t0, t1;
+#ifdef __linux__
+    prctl(PR_SET_DUMPABLE, 0); /* the program (same uid) cannot open /proc/1/mem */
+#endif
     clock_gettime(CLOCK_MONOTONIC, &t0);
     pid_t pid = fork();
     if (pid < 0) return 125;
@@ -53,10 +62,32 @@ int main(int argc, char **argv) {
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     kill(-pid, SIGKILL); /* background children of the program do not outlive it */
+    long maxrss = ru.ru_maxrss;
+#ifdef __APPLE__
+    maxrss /= 1024; /* bytes on macOS */
+#endif
+    if (getpid() == 1) {
+        struct rusage other; int st;
+        kill(-1, SIGKILL);
+        for (;;) {
+            memset(&other, 0, sizeof other);
+            if (wait4(-1, &st, 0, &other) > 0) {
+                if (other.ru_maxrss > maxrss) maxrss = other.ru_maxrss;
+            } else if (errno != EINTR) {
+                break;
+            }
+        }
+        FILE *peak = fopen("/sys/fs/cgroup/memory.peak", "r");
+        long long bytes = 0;
+        if (peak) {
+            if (fscanf(peak, "%lld", &bytes) == 1 && bytes / 1024 > maxrss) maxrss = (long)(bytes / 1024);
+            fclose(peak);
+        }
+    }
     long wall_us = (t1.tv_sec - t0.tv_sec) * 1000000L + (t1.tv_nsec - t0.tv_nsec) / 1000;
     FILE *f = to_stderr ? stderr : fopen(report, "w");
     if (!f) return 125;
-    fprintf(f, "\nREPORT %ld %d %d %ld %d\n", (long)ru.ru_maxrss, WIFSIGNALED(status) ? WTERMSIG(status) : 0,
+    fprintf(f, "\nREPORT %ld %d %d %ld %d\n", maxrss, WIFSIGNALED(status) ? WTERMSIG(status) : 0,
             WIFEXITED(status) ? WEXITSTATUS(status) : -1, wall_us, (int)expired);
     fclose(f);
     return 0;

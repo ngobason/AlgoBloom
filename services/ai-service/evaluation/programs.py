@@ -4,8 +4,8 @@ Every run goes through a tiny C launcher that forks the program and reports the 
 wait4() usage. Measuring from Python directly is wrong on Linux: a child's ru_maxrss starts
 from the parent's peak (the Python process), not from zero.
 
-Used for team-written evaluation code. Model-written programs (generate-problem output) go
-through the same functions, but run.py only does that inside the sandbox container.
+run() has no isolation: it is for team-written code and the mock's fixture. Model-written
+programs run in sandbox.DockerRunner, which reuses launcher_args() and parse_report().
 """
 
 import atexit
@@ -25,7 +25,7 @@ _SHIM_HEADERS = ["algorithm", "array", "bitset", "cassert", "cctype", "chrono", 
                  "iostream", "iterator", "limits", "list", "map", "numeric", "queue", "random", "set", "sstream",
                  "stack", "string", "tuple", "unordered_map", "unordered_set", "utility", "vector"]
 _KILL_GRACE_S = 0.1
-MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+MAX_OUTPUT_BYTES = 16 * 1024 * 1024  # a test for N = 10^5 is a few MB
 MAX_TIME_LIMIT_MS = 10_000  # model-chosen limits are clamped to this
 COMPILE_TIMEOUT_S = 120
 
@@ -132,8 +132,7 @@ def parse_report(text: str, time_limit_ms: int, stdout: bytes) -> RunResult:
     fields = lines[-1].split()[1:] if lines else []
     if len(fields) != 5 or not all(f.lstrip("-").isdigit() for f in fields):
         return RunResult("TLE", time_limit_ms + 1, 0, b"")
-    maxrss, term_signal, exit_code, wall_us, expired = (int(f) for f in fields)
-    memory_kb = maxrss // _rss_unit()
+    memory_kb, term_signal, exit_code, wall_us, expired = (int(f) for f in fields)
     if expired or term_signal == signal.SIGXCPU or wall_us > time_limit_ms * 1000:
         return RunResult("TLE", time_limit_ms + 1, memory_kb, b"")
     status = "OK" if term_signal == 0 and exit_code == 0 else "RE"
@@ -168,11 +167,6 @@ def run(cmd: list[str], stdin: bytes, time_limit_ms: int, cwd: Path | None = Non
                 _kill_group(proc.pid)
         text = report.read_text() if report.exists() else ""
         return parse_report(text, time_limit_ms, out_path.read_bytes())
-
-
-def _rss_unit() -> int:
-    """ru_maxrss is bytes on macOS and kilobytes on Linux."""
-    return 1024 if os.uname().sysname == "Darwin" else 1
 
 
 def same_tokens(a: bytes, b: bytes) -> bool:
