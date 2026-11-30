@@ -6,7 +6,7 @@ Ngày: 30/11/2026. Thời lượng khoảng 4 phút trong demo nhóm. Chạy v�
 
 ```bash
 cd services/ai-service
-uv sync && uv run pytest -q          # kỳ vọng: 272 passed
+uv sync && uv run pytest -q          # kỳ vọng: 451 passed
 docker build -t algobloom-ai-service .
 docker run -d --name ai-demo -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
 curl -s localhost:8001/health        # {"status":"ok",...,"mock_ai":true}

@@ -4,7 +4,7 @@ Ngày: 30/11/2026. Nhánh `feat/w14-long-ai-quality` (chưa push). Lệnh: `cd s
 
 ## 1. Kết quả
 
-**272 passed, 0 failed, 0 skipped** (khoảng 3 s, không gọi mạng; `test_fixture_programs.py` cần trình biên dịch C++ trên máy). Coverage của `app/`: **98%** (644 statement, 118 branch).
+**451 passed, 0 failed, 0 skipped** (khoảng 25 s, không gọi mạng): 272 test của service và 179 test của bộ đánh giá (`evaluation/`). `test_fixture_programs.py` và các test đánh giá cần trình biên dịch C++; một test sandbox cần Docker (tự bỏ qua nếu không có). Coverage của `app/`: **98%** (644 statement, 118 branch).
 
 | File test | Số test | Kiểm tra |
 |---|---|---|
@@ -18,6 +18,9 @@ Ngày: 30/11/2026. Nhánh `feat/w14-long-ai-quality` (chưa push). Lệnh: `cd s
 | `test_config.py` | 24 | Mặc định khớp `.env.example`, mọi key trong `.env.example` là setting thật, base URL https, model ID, preflight khi cấu hình sai |
 | `test_fixture_programs.py` | 8 | Chạy thật generator của fixture với N = 10²..10⁵ (đúng định dạng, tất định theo seed); biên dịch lời giải C++ và so với sample |
 | `test_contract.py` | 41 | Route khớp `openapi.yaml`; enum mã lỗi khớp; response thật của từng status (200/401/413/422/500/502/503/504) khớp schema trong spec; mọi example hợp lệ |
+| `test_eval_bigo.py` | 72 | So khớp Big-O: các cách viết tương đương được chấp nhận, các bound khác nhau không bị coi là một, cận dưới Ω không được tính |
+| `test_eval_dataset.py` | 74 | Bộ chạy chương trình (TLE, RE, bộ nhớ, dọn tiến trình con); 27 request đánh giá khớp hợp đồng, khớp lời giải và có nguồn gốc (hash, giới hạn) |
+| `test_eval_run.py` | 33 | Chấm điểm (baseline, McNemar, Wilson, kappa), kiểm tra đề sinh ra theo giới hạn của giáo viên, sandbox Docker chặn output quá lớn, mạng và giấu bộ nhớ |
 
 Ngoài pytest:
 - `docker build` và `docker run` tại commit `92dec7a`: image 323 MB, healthcheck `healthy`, uid 10001, 401/200/200/422, key không có trong log; cấu hình sai với 2 worker → exit 3, không lộ secret.
