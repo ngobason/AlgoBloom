@@ -119,17 +119,21 @@ def _write_hint_review(path: Path, records: list[dict]) -> None:
                 continue
             resp = r["response"]
             writer.writerow([r["id"], r["verdict"], " / ".join(r["expected"]), r["detected"], resp["socratic_hint"],
-                             " | ".join(resp["guiding_questions"]), ", ".join(r["leak_flags"]), "", ""])
+                             " | ".join(resp["guiding_questions"]), "n/a (already optimal)" if r["leak_flags"] is None else ", ".join(r["leak_flags"]), "", ""])
+
+
+def analyze_items(only: list[str] | None) -> list[tuple[dict, dict]]:
+    cases = json.loads((ANALYZE / "cases.json").read_text(encoding="utf-8"))
+    return [(c, json.loads((ANALYZE / "requests" / f"{c['id']}.json").read_text(encoding="utf-8")))
+            for c in cases if not only or c["id"] in only]
 
 
 async def run_analyze(agent, only: list[str] | None, delay: float) -> list[dict]:
-    cases = json.loads((ANALYZE / "cases.json").read_text(encoding="utf-8"))
     problems = json.loads((ANALYZE / "problems.json").read_text(encoding="utf-8"))
     records = []
-    for i, case in enumerate(c for c in cases if not only or c["id"] in only):
+    for i, (case, request) in enumerate(analyze_items(only)):
         if i and delay:
             await asyncio.sleep(delay)
-        request = json.loads((ANALYZE / "requests" / f"{case['id']}.json").read_text(encoding="utf-8"))
         outcome = await _call(agent, request)
         outcome["verdict"] = request["verdict"]
         record = scoring.analyze_record(case, problems[case["problem"]], outcome)
@@ -159,7 +163,10 @@ async def run_generate(agent, only: list[str] | None, delay: float, exec_mode: s
 
 
 def _pct(rate: dict) -> str:
-    return "-" if not rate["of"] else f"{rate['count']}/{rate['of']} ({rate['pct']}%)"
+    if not rate["of"]:
+        return "-"
+    low, high = rate["ci95"]
+    return f"{rate['count']}/{rate['of']} ({rate['pct']}%, {low}–{high}%)"
 
 
 def render_markdown(conditions: dict, analyze: dict | None, generate: dict | None) -> str:
@@ -169,14 +176,20 @@ def render_markdown(conditions: dict, analyze: dict | None, generate: dict | Non
         lines += ["", "> Mock client: every answer is the same fixture. These numbers check the pipeline and give",
                   "> the constant-answer baseline; they are not evidence of model quality."]
     if analyze:
-        lines += ["", "## analyze-complexity", "", "| Metric | Value |", "|---|---|",
+        lines += ["", "## analyze-complexity", "", "| Metric | Value (95% CI) |", "|---|---|",
                   f"| Cases | {analyze['cases']} |",
                   f"| Big-O correct (all cases) | {_pct(analyze['complexity_correct'])} |",
                   f"| Big-O correct (answered) | {_pct(analyze['complexity_correct_when_answered'])} |"]
-        lines += [f"| Big-O correct, verdict {v} | {_pct(r)} |" for v, r in analyze["complexity_correct_by_verdict"].items()]
+        lines += [f"| Big-O correct, {g} | {_pct(r)} |" for g, r in analyze["complexity_correct_by_group"].items()]
+        lines += [f"| Baseline: {b} | {_pct(r)} |" for b, r in analyze["baselines"].items()]
         lines += [f"| Outcome {k} | {v} |" for k, v in sorted(analyze["outcomes"].items())]
-        lines += [f"| Hints with leak flags (auto, needs review) | {_pct(analyze['hints_with_leak_flags'])} |",
+        lines += [f"| Hints with leak flags (slower-than-target cases; lower bound) | "
+                  f"{_pct(analyze['hints_with_leak_flags'])} |",
                   f"| Latency p50 / p95 (answered) | {_latency(analyze['latency'])} |"]
+        if analyze["wrong_answers"]:
+            lines += ["", "Answers marked wrong (check by hand: the matcher normalises notation only):", ""]
+            lines += [f"- `{w['id']}`: `{w['detected']}`, expected one of {', '.join(w['expected'])}"
+                      for w in analyze["wrong_answers"]]
     if generate:
         lines += ["", "## generate-problem", "", "| Metric | Value |", "|---|---|",
                   f"| Requests (excluding probes) | {generate['requests']} |",
@@ -241,7 +254,8 @@ async def main_async(args: argparse.Namespace) -> int:
     if analyze_records is not None:
         _write_jsonl(out / "analyze.jsonl", analyze_records)
         _write_hint_review(out / "hint-review.csv", analyze_records)
-        summary["analyze"] = scoring.summarize_analyze(analyze_records)
+        summary["analyze"] = scoring.summarize_analyze(analyze_records,
+                                                       scoring.score_baselines(analyze_items(args.only)))
     if generate_records is not None:
         _write_jsonl(out / "generate.jsonl", generate_records)
         summary["generate"] = scoring.summarize_generate(generate_records, checks.CHECKS)

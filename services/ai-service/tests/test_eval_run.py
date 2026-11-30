@@ -15,6 +15,7 @@ from tests.conftest import FixedLLM
 ANALYSIS = json.loads(_fixture("analyze_complexity"))
 PROBLEM = json.loads(_fixture("generate_problem"))
 CASE = {"id": "c1", "expected": ["O(N^2)"]}
+TARGET = {"target_complexity": "O(N log N)", "leak_terms": ["stack"]}
 
 
 def test_leak_flags_match_whole_words_case_insensitively():
@@ -24,7 +25,7 @@ def test_leak_flags_match_whole_words_case_insensitively():
 
 
 def test_analyze_record_scores_an_answer():
-    record = scoring.analyze_record(CASE, {"leak_terms": []}, {"response": ANALYSIS, "verdict": "TLE",
+    record = scoring.analyze_record(CASE, TARGET, {"response": ANALYSIS, "verdict": "TLE",
                                                                   "latency_ms": 5})
     assert record["outcome"] == "ok" and record["correct"] is True and record["detected"] == "O(N^2)"
 
@@ -40,18 +41,19 @@ def test_analyze_record_scores_an_answer():
     ],
 )
 def test_analyze_record_classifies_errors(error, outcome):
-    record = scoring.analyze_record(CASE, {}, {"error": error, "verdict": "TLE"})
+    record = scoring.analyze_record(CASE, TARGET, {"error": error, "verdict": "TLE"})
     assert record["outcome"] == outcome and record["correct"] is False
 
 
 def test_summarize_analyze_counts_failures_as_wrong():
-    ok = scoring.analyze_record(CASE, {}, {"response": ANALYSIS, "verdict": "TLE", "latency_ms": 10})
-    failed = scoring.analyze_record(CASE, {}, {"error": {"code": "UPSTREAM_TIMEOUT", "details": []},
+    ok = scoring.analyze_record(CASE, TARGET, {"response": ANALYSIS, "verdict": "TLE", "latency_ms": 10})
+    failed = scoring.analyze_record(CASE, TARGET, {"error": {"code": "UPSTREAM_TIMEOUT", "details": []},
                                                "verdict": "AC", "latency_ms": 99})
     summary = scoring.summarize_analyze([ok, failed])
-    assert summary["complexity_correct"] == {"count": 1, "of": 2, "pct": 50.0}
+    assert summary["complexity_correct"] == {"count": 1, "of": 2, "pct": 50.0, "ci95": [9.5, 90.5]}
     assert summary["complexity_correct_when_answered"]["pct"] == 100.0
-    assert summary["complexity_correct_by_verdict"]["AC"]["count"] == 0
+    assert summary["complexity_correct_by_group"]["verdict AC"]["count"] == 0
+    assert summary["complexity_correct_by_group"]["slower than target"]["of"] == 2
     assert summary["outcomes"] == {"ok": 1, "UPSTREAM_TIMEOUT": 1}
     assert summary["latency"] == {"n": 1, "p50_ms": 10, "p95_ms": 10, "max_ms": 10}
 
@@ -65,8 +67,31 @@ def test_summarize_generate_excludes_probes_and_uses_all_requests_as_denominator
     ]
     summary = scoring.summarize_generate(records, checks.CHECKS)
     assert summary["requests"] == 2
-    assert summary["all_checks_pass"] == {"count": 1, "of": 2, "pct": 50.0}
+    assert summary["all_checks_pass"]["count"] == 1 and summary["all_checks_pass"]["of"] == 2
     assert summary["probes"] == {"p": "UNSATISFIABLE_REQUEST"}
+
+
+def test_leak_flags_are_skipped_for_already_optimal_submissions():
+    stacky = dict(ANALYSIS, socratic_hint="Could a stack help here?")
+    slow = scoring.analyze_record(CASE, TARGET, {"response": stacky, "verdict": "TLE"})
+    optimal = scoring.analyze_record({"id": "c2", "expected": ["O(N log N)"]}, TARGET,
+                                     {"response": stacky, "verdict": "AC"})
+    assert slow["leak_flags"] == ["stack"] and optimal["leak_flags"] is None
+    assert scoring.summarize_analyze([slow, optimal])["hints_with_leak_flags"]["of"] == 1
+
+
+def test_baselines_need_no_model():
+    request = {"verdict": "TLE", "target_complexity": "O(N)",
+               "subtask_timings": [{"status": s} for s in ("AC", "AC", "TLE", "TLE")]}
+    assert scoring.baseline_answers(request) == {"always O(N^2)": "O(N^2)", "verdict rule (no code)": "O(N^3)"}
+    ac = dict(request, verdict="AC")
+    assert scoring.baseline_answers(ac)["verdict rule (no code)"] == "O(N)"
+    scored = scoring.score_baselines([({"expected": ["O(N^3)"]}, request), ({"expected": ["O(N)"]}, ac)])
+    assert scored["verdict rule (no code)"]["count"] == 2 and scored["always O(N^2)"]["count"] == 0
+
+
+def test_wilson_interval_stays_inside_0_100():
+    assert scoring._rate(0, 5)["ci95"][0] == 0.0 and scoring._rate(5, 5)["ci95"][1] == 100.0
 
 
 def test_summarize_ratings_ignores_blank_rows():
@@ -114,7 +139,10 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["conditions"]["model_version"] == "mock-fixture-v1"
     assert summary["analyze"]["complexity_correct"]["count"] == 1  # mock always answers O(N^2)
-    assert "not evidence of model quality" in (out / "summary.md").read_text(encoding="utf-8")
+    assert summary["analyze"]["baselines"]["always O(N^2)"]["count"] == 1
+    report = (out / "summary.md").read_text(encoding="utf-8")
+    assert "not evidence of model quality" in report and "Baseline: verdict rule" in report
+    assert "`lis-nlogn`: `O(N^2)`" in report  # wrong answers are listed for manual review
     with (out / "hint-review.csv").open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert [r["id"] for r in rows] == ["lis-quadratic", "lis-nlogn"] and rows[0]["rating"] == ""
