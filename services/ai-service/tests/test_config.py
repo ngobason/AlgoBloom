@@ -105,3 +105,49 @@ def test_config_errors_do_not_echo_secrets():
     with pytest.raises(ValidationError) as exc:
         Settings(internal_api_key="super-secret-internal", mock_ai=False, _env_file=None)
     assert "super-secret-internal" not in str(exc.value)
+
+
+def test_preflight_rejects_bad_config_without_printing_secrets(monkeypatch, capsys):
+    from app import config, preflight
+
+    config.get_settings.cache_clear()
+    monkeypatch.setenv("INTERNAL_API_KEY", "preflight-secret-value")
+    monkeypatch.setenv("MOCK_AI", "false")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.chdir("/")  # no .env file
+    try:
+        assert preflight.main() == 3
+    finally:
+        config.get_settings.cache_clear()
+    err = capsys.readouterr().err
+    assert "invalid configuration" in err and "GEMINI_API_KEY" in err
+    assert "preflight-secret-value" not in err
+
+
+def test_preflight_accepts_good_config(monkeypatch):
+    from app import config, preflight
+
+    config.get_settings.cache_clear()
+    monkeypatch.setenv("INTERNAL_API_KEY", "k")
+    monkeypatch.setenv("MOCK_AI", "true")
+    monkeypatch.chdir("/")
+    try:
+        assert preflight.main() == 0
+    finally:
+        config.get_settings.cache_clear()
+
+
+def test_env_built_app_startup_failure_exits_with_code_3(monkeypatch):
+    from app import config, main
+
+    config.get_settings.cache_clear()
+    main._app_from_env.cache_clear()
+    monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
+    monkeypatch.chdir("/")
+    try:
+        with pytest.raises(SystemExit) as exc:
+            main._app_from_env()
+        assert exc.value.code == 3
+    finally:
+        config.get_settings.cache_clear()
+        main._app_from_env.cache_clear()

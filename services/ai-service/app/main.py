@@ -87,7 +87,13 @@ def create_app(
 @cache
 def _app_from_env() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    return create_app()
+    try:
+        return create_app()
+    except Exception:
+        # Exit code 3 is uvicorn's "startup failure": its multi-worker supervisor stops instead of
+        # respawning the worker forever. (app.preflight normally catches config errors earlier.)
+        log.exception("ai-service failed to start")
+        raise SystemExit(3) from None
 
 
 def __getattr__(name: str) -> FastAPI:
