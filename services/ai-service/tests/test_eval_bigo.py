@@ -104,3 +104,23 @@ def test_equivalent_sums(a, b):
 def test_sums_keep_independent_terms():
     assert normalize("O(N + Q)") == "n+q"
     assert normalize("O(N^2 + N log N)") != normalize("O(N^2)")  # only factor-subset terms are dropped
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("O(log(NM))", "O(M log N)"),
+        ("O(sqrt(NQ))", "O(Q sqrt N)"),
+        ("O((NM)^2)", "O(N M^2)"),
+        ("O(2^(NM))", "O(M·2^N)"),
+        ("O(N) time, O(N log N) space", "O(N log N)"),
+    ],
+)
+def test_different_bounds_stay_different(a, b):
+    assert normalize(a) != normalize(b)
+
+
+def test_first_bound_is_scored_and_repeated_factors_merge():
+    assert normalize("O(N log N) time, O(N) space") == "nlogn"
+    assert normalize("O(N*N*log N)") == normalize("O(N^2 log N)")
+    assert normalize("O((N M)^2)") == normalize("O((M N)^2)")

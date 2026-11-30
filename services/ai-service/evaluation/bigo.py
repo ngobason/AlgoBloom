@@ -1,9 +1,11 @@
 """Compare Big-O strings written in different styles.
 
 "O(N log N)", "O(n·log₂n)", "O(n \\log n)", "Θ(log N · N)" and "O(n*log(n))" all normalise to
-"nlogn". Only the notation is normalised, not the mathematics: "O(N + Q)" and "O(N)" stay
-different, so each case lists every form it accepts (e.g. Q = N makes "O(N*Q)" and "O(N^2)"
-equivalent). A lower bound (Ω) never matches an expected O/Θ answer.
+"nlogn". Notation is normalised (spelling, factor and term order, N·N -> N^2), and a term
+contained in another term of the same sum is dropped (Q + NQ -> NQ); nothing else of the
+mathematics: "O(N + Q)" and "O(N)" stay different, so each case lists every form it accepts
+(e.g. Q = N makes "O(N*Q)" and "O(N^2)" equivalent). Only the first bound is scored ("O(N) time,
+O(1) space" -> N) unless bounds are added with '+'. A lower bound (Ω) never matches.
 """
 
 import re
@@ -22,7 +24,8 @@ _RENAMES = (
 )
 _LOG_CALL_POWER_RE = re.compile(r"\(?log\((\w)\)\)?\^(\d)")  # log(n)^2, (log(n))^2
 _LOG_POWER_RE = re.compile(r"\(log(\w)\)\^(\d)")  # (logn)^2
-_SINGLE_PAREN_RE = re.compile(r"\(([\w.]+|\w+\^[\w.]+)\)")
+# Parentheses around one token only: "log(n)", "(n)", "n^(1.5)"; never "(nm)", which is a product.
+_SINGLE_PAREN_RE = re.compile(r"\(([a-z]|[\d.]+|[a-z]\^[\d.]+|log[a-z]|sqrt[a-z])\)")
 _POWER_RULES = (
     (re.compile(r"(?<![\w^.])(\w)\^0\.5"), r"sqrt\1"),
     (re.compile(r"(?<![\w^.])(\w)\^1\.5"), r"\1sqrt\1"),
@@ -46,6 +49,9 @@ def _wrapped(s: str) -> str:
                 break
         parts.append(s[start:end])
         pos = end + 1
+        nxt = _WRAPPER_RE.search(s, pos)
+        if not nxt or s[pos:nxt.start()].strip() != "+":
+            break  # "O(N) time, O(1) space": the first bound is the answer
     return "+".join(parts) if parts else s
 
 
@@ -73,6 +79,9 @@ def _factors(term: str) -> list[str] | None:
     """Factors of one product ("nlogn" -> ["n", "logn"]); a group "(n+q)" is one factor."""
     tokens, pos = [], 0
     while pos < len(term):
+        prefix = next((f for f in ("log(", "sqrt(") if term.startswith(f, pos)), "")
+        if prefix:  # log(nm), sqrt(nq): one opaque factor
+            pos += len(prefix) - 1
         if term[pos] == "(":
             depth, end = 0, pos
             for end in range(pos, len(term)):
@@ -81,19 +90,30 @@ def _factors(term: str) -> list[str] | None:
                     break
             if depth:
                 return None
-            tokens.append("(" + _canonical(term[pos + 1:end]) + ")")
+            tokens.append(prefix + _canonical(term[pos + 1:end]) + ")")
             pos = end + 1
+            if term.startswith("^", pos):  # (nm)^2: the power belongs to the group
+                m = re.compile(r"\^[\w.]+").match(term, pos)
+                if not m:
+                    return None
+                tokens[-1] += m.group()
+                pos = m.end()
             continue
         m = _FACTOR_RE.match(term, pos)
         if not m:
             return None
         tokens.append(m.group())
         pos = m.end()
-    return tokens
+    # n·n -> n^2 (single-letter factors only)
+    merged = []
+    for t in dict.fromkeys(tokens):
+        count = tokens.count(t)
+        merged += [f"{t}^{count}"] if count > 1 and len(t) == 1 and t.isalpha() else [t] * count
+    return merged
 
 
 def _factor_key(token: str) -> tuple[int, str]:
-    return (4 if token.startswith("(") else _factor_kind(token), token)
+    return (4 if "(" in token else _factor_kind(token), token)
 
 
 def _canonical(s: str) -> str:
