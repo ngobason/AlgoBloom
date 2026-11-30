@@ -4,15 +4,15 @@
     "thinking_level": "provider default",
     "temperature": "provider default",
     "max_output_tokens": null,
-    "started_utc": "2026-11-30T14:26:02+00:00",
-    "commit": "c15f58a",
+    "started_utc": "2026-11-30T14:41:31+00:00",
+    "commit": "1c9c78a",
     "max_retries": 3,
     "delay_between_calls_s": 0.0,
     "analyze_repeats": 1,
     "program_checks": "local",
     "analyze_timings": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da)",
     "python": "3.12.14",
-    "finished_utc": "2026-11-30T14:26:15+00:00"
+    "finished_utc": "2026-11-30T14:42:09+00:00"
   },
   "analyze": {
     "cases": 27,
@@ -277,7 +277,8 @@
           "O(N + Q sqrt N)",
           "O(Q sqrt N)",
           "O(N sqrt N)",
-          "O((N + Q) sqrt N)"
+          "O((N + Q) sqrt N)",
+          "O(N sqrt N + Q sqrt N)"
         ]
       },
       {
@@ -369,6 +370,7 @@
         "expected": [
           "O(2^N)",
           "O(phi^N)",
+          "O(1.618^N)",
           "O(1.62^N)",
           "O(((1+sqrt(5))/2)^N)",
           "O(fib(N))"

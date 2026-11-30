@@ -8,15 +8,15 @@
 | thinking_level | provider default |
 | temperature | provider default |
 | max_output_tokens | None |
-| started_utc | 2026-11-30T14:26:02+00:00 |
-| commit | c15f58a |
+| started_utc | 2026-11-30T14:41:31+00:00 |
+| commit | 1c9c78a |
 | max_retries | 3 |
 | delay_between_calls_s | 0.0 |
 | analyze_repeats | 1 |
 | program_checks | local |
 | analyze_timings | docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da) |
 | python | 3.12.14 |
-| finished_utc | 2026-11-30T14:26:15+00:00 |
+| finished_utc | 2026-11-30T14:42:09+00:00 |
 
 > Mock client: every answer is the same fixture. These numbers check the pipeline and give
 > the constant-answer baseline; they are not evidence of model quality.
@@ -48,7 +48,7 @@ Answers marked wrong (the matcher normalises notation only; accept true ones in 
 - `lis-nlogn`: `O(N^2)`, expected one of O(N log N)
 - `inv-sort-in-loop`: `O(N^2)`, expected one of O(N^2 log N)
 - `inv-merge`: `O(N^2)`, expected one of O(N log N)
-- `rsq-blocks`: `O(N^2)`, expected one of O(N + Q sqrt N), O(Q sqrt N), O(N sqrt N), O((N + Q) sqrt N)
+- `rsq-blocks`: `O(N^2)`, expected one of O(N + Q sqrt N), O(Q sqrt N), O(N sqrt N), O((N + Q) sqrt N), O(N sqrt N + Q sqrt N)
 - `rsq-prefix`: `O(N^2)`, expected one of O(N + Q), O(Q + N), O(N)
 - `sub-two-pointers`: `O(N^2)`, expected one of O(N)
 - `sub-binsearch`: `O(N^2)`, expected one of O(N log N)
@@ -60,7 +60,7 @@ Answers marked wrong (the matcher normalises notation only; accept true ones in 
 - `tri-counter-py`: `O(N^2)`, expected one of O(N log N)
 - `distinct-set`: `O(N^2)`, expected one of O(N log N), O(N log D)
 - `primes-trial`: `O(N^2)`, expected one of O(N sqrt N), O(N sqrt N / log N)
-- `stairs-recursive`: `O(N^2)`, expected one of O(2^N), O(phi^N), O(1.62^N), O(((1+sqrt(5))/2)^N), O(fib(N))
+- `stairs-recursive`: `O(N^2)`, expected one of O(2^N), O(phi^N), O(1.618^N), O(1.62^N), O(((1+sqrt(5))/2)^N), O(fib(N))
 - `stairs-matrix`: `O(N^2)`, expected one of O(log N)
 
 ## generate-problem
