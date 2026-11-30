@@ -1,4 +1,4 @@
-"""Bounded retry with exponential backoff and full jitter for 429/503/connection errors.
+"""Bounded retry with exponential backoff and full jitter for 429/5xx/connection errors.
 
 delay_k = uniform(0, BASE_BACKOFF_MS * 2^k), raised to the provider's Retry-After when given.
 MAX_RETRIES counts retries after the first call. The whole loop, waits included, must finish
@@ -6,6 +6,7 @@ before the request deadline; a wait that would cross it is not started.
 """
 
 import asyncio
+import logging
 import math
 import random
 import time
@@ -17,6 +18,8 @@ from app.errors import AIErrorCode, AIServiceError, ErrorDetail
 from app.llm_client.base import ProviderError
 
 T = TypeVar("T")
+
+log = logging.getLogger("algobloom.ai.provider")
 
 
 @dataclass
@@ -74,12 +77,15 @@ async def call_with_retry(
             raise _timeout() from None
         except ProviderError as err:
             if not err.retryable:
+                # Provider messages carry no secrets; truncated so a misbehaving proxy cannot flood logs.
+                log.warning("provider rejected request status=%s msg=%s", err.status, str(err)[:200])
                 raise AIServiceError(
                     AIErrorCode.INTERNAL_ERROR,
                     f"Model provider rejected the request (status {err.status}).",
                 ) from err
             delay = policy.backoff_s(retries, err.retry_after_s)
             if retries >= policy.max_retries or policy.clock() + delay >= deadline:
+                log.warning("provider unavailable after %d retries status=%s", retries, err.status)
                 raise _exhausted(err, retries, delay) from err
             await policy.sleep(delay)
             retries += 1
