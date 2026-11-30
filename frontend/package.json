@@ -7,6 +7,14 @@
     "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
+    "prepare:syntax-wasm": "node scripts/prepare-syntax-wasm.mjs",
+    "prepare:formatter-wasm": "node scripts/prepare-formatter-wasm.mjs",
+    "postinstall": "node scripts/prepare-wasm.mjs",
+    "predev": "node scripts/prepare-wasm.mjs",
+    "prebuild": "node scripts/prepare-wasm.mjs",
+    "pretest": "node scripts/prepare-wasm.mjs",
+    "build:formatter-spike": "node scripts/prepare-wasm.mjs && vite build --config vite.formatter.config.ts",
+    "smoke:formatter": "node tests/browser/formatter-smoke.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint . --max-warnings 0",
@@ -14,9 +22,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@astral-sh/ruff-wasm-web": "0.17.6",
     "@monaco-editor/react": "^4.7.0",
+    "@wasm-fmt/clang-format": "23.1.1",
+    "monaco-editor": "0.58.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "tree-sitter-cpp": "0.23.4",
+    "tree-sitter-python": "0.25.0",
+    "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

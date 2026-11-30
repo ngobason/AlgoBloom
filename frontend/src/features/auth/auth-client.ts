@@ -1,7 +1,7 @@
 import { createApiClient } from '../../lib/api/client.ts'
 import type { ApiClientOptions } from '../../lib/api/client.ts'
 import { ApiError } from '../../lib/api/errors.ts'
-import { buildApiUrl } from '../../lib/api/url.ts'
+import { buildApiUrl, normalizeBaseUrl } from '../../lib/api/url.ts'
 import type { ApiRequestOptions, ApiResponse } from '../../lib/api/types.ts'
 import { createAuthApi } from './api.ts'
 import { createSessionStore } from './session.ts'
@@ -106,6 +106,7 @@ export function createAuthSession(options: Pick<ApiClientOptions, 'baseUrl' | 'f
   }
 
   return {
+    baseUrl: normalizeBaseUrl(options.baseUrl),
     apiClient,
     store,
     login: (body: LoginRequest, signal?: AbortSignal) => establish(() => publicApi.login(body, signal)),

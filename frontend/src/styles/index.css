@@ -126,6 +126,62 @@ form > .field-help { margin-top: 0.75rem; }
 .weakness-table caption { text-align: left; margin-bottom: 0.75rem; color: #4d665a; }
 .weakness-table th, .weakness-table td { padding: 0.6rem; border-bottom: 1px solid #dce5dd; text-align: left; }
 .weakness-table thead { background: #f5f8f4; }
+.open-problem-form { max-width: 40rem; margin-top: 1.5rem; }
+.workspace-page { max-width: 1600px; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.workspace-page > h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.workspace-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 2rem; align-items: start; }
+.workspace-panel { min-width: 0; border: 1px solid #dce5dd; background: #fff; border-radius: 1rem; padding: clamp(1rem, 2.5vw, 2rem); }
+.workspace-panel h2 { font-size: 1.4rem; }
+.problem-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.problem-toolbar h2 { margin: 0; }
+.problem-title { font-size: 1.6rem; line-height: 1.35; overflow-wrap: anywhere; margin: 1.5rem 0 0.75rem; }
+.problem-status { color: #286442; }
+.problem-details { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; }
+.problem-details dt { color: #4d665a; font-size: 0.875rem; }
+.problem-details dd { margin: 0.35rem 0 0; overflow-wrap: anywhere; }
+.problem-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; }
+.problem-tags li { background: #edf5ed; border-radius: 0.4rem; padding: 0.4rem 0.65rem; overflow-wrap: anywhere; }
+.problem-panel h4 { margin: 1.75rem 0 0.5rem; font-size: 1.1rem; }
+.problem-markdown { line-height: 1.7; overflow-wrap: anywhere; }
+.problem-markdown h1, .problem-markdown h2, .problem-markdown h3 { font-size: 1.2rem; }
+.problem-markdown pre, .problem-sample pre { max-width: 100%; overflow: auto; background: #f5f8f4; border-radius: 0.5rem; padding: 1rem; line-height: 1.5; }
+.problem-markdown code { font-family: Consolas, monospace; }
+.problem-sample { border: 1px solid #dce5dd; border-radius: 0.6rem; padding: 1rem; margin-top: 1rem; }
+.problem-sample h5 { font-size: 1rem; margin: 0 0 1rem; }
+.problem-tiers { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+.problem-tiers caption { text-align: left; margin-bottom: 0.75rem; color: #4d665a; }
+.problem-tiers th, .problem-tiers td { border-bottom: 1px solid #dce5dd; padding: 0.65rem; text-align: left; }
+.problem-tiers thead { background: #f5f8f4; }
+.editor-language-field { max-width: 20rem; margin-top: 1.25rem; }
+.code-editor-frame { height: clamp(24rem, 66vh, 48rem); min-width: 0; border: 1px solid #dce5dd; border-radius: 0.5rem; overflow: hidden; }
+.code-editor-frame:has(.code-editor-fallback) { height: auto; padding: 1rem; }
+.fallback-code-label { display: block; margin: 1rem 0 0.5rem; font-weight: 600; }
+.code-editor-fallback { width: 100%; min-height: 24rem; resize: vertical; padding: 0.75rem; border: 1px solid #a4b5aa; font: 14px/1.5 Consolas, monospace; tab-size: 4; }
+.monaco-surface { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.monaco-editor-host { flex: 1; min-height: 0; }
+.syntax-status { flex-shrink: 0; max-height: 10rem; overflow: auto; border-top: 1px solid #dce5dd; padding: 0.75rem 1rem; font-size: 0.875rem; line-height: 1.5; }
+.syntax-status p { margin: 0; }
+.syntax-status ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+.syntax-status[data-phase="errors"] { color: #86202a; background: #fff6f6; }
+.workspace-editor-column { display: grid; gap: 1.5rem; min-width: 0; }
+.big-o-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(36rem, 100%); height: 100dvh; max-height: 100dvh; max-width: 100%; border: 0; padding: 1.5rem; overflow: auto; color: #183b30; background: #fff; overflow-wrap: anywhere; line-height: 1.6; }
+.big-o-drawer::backdrop { background: rgb(0 0 0 / 35%); }
+.big-o-drawer header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.big-o-drawer dd { margin: 0.3rem 0 1rem; white-space: pre-wrap; }
+.cached-label { display: inline-block; background: #edf5ed; padding: 0.25rem 0.75rem; border-radius: 0.5rem; }
+.submission-result-panel { overflow-wrap: anywhere; }
+.submission-timings { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.submission-timings caption { text-align: left; margin-bottom: 0.75rem; }
+.submission-timings th, .submission-timings td { padding: 0.65rem; border-bottom: 1px solid #dce5dd; text-align: left; }
+.submission-timings thead th:first-child { white-space: nowrap; overflow-wrap: normal; }
+.submission-timings .subtask-tle { background: #fff0df; color: #783b10; }
+.submit-panel p, .submit-diagnostics li { line-height: 1.6; overflow-wrap: anywhere; }
+.submit-diagnostics { color: #86202a; max-height: 14rem; overflow: auto; }
+.submit-diagnostics ul { padding-left: 1.25rem; }
+.submit-uncertain { background: #fff8e5; color: #654811; border: 1px solid #d7b86b; border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; }
+.submit-risk-confirm { display: flex; align-items: flex-start; gap: 0.65rem; line-height: 1.5; }
+.submit-risk-confirm input { flex-shrink: 0; margin-top: 0.3rem; accent-color: #174c3c; }
+@media (max-width: 1000px) { .workspace-layout { grid-template-columns: minmax(0, 1fr); } .code-editor-frame { height: 60vh; min-height: 20rem; } }
 @media (max-width: 1000px) { .studio-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .auth-layout { grid-template-columns: 1fr; gap: 1.75rem; }

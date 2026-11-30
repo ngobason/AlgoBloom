@@ -1,10 +1,16 @@
 node_modules/
 dist/
 .test-build/
+.formatter-build/
+test-results/
 .npm-cache/
 *.tsbuildinfo
 *.local
 *.log
+
+# Reproducibly copied from pinned npm packages by prepare:syntax-wasm.
+/public/wasm/syntax-gate/
+/public/wasm/formatter/
 
 # Private environment files; only a sanitized example may be tracked.
 .env
