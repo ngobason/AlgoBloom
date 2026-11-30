@@ -1,12 +1,12 @@
 # Kịch bản demo phần AI — T14
 
-Ngày: 30/11/2026. Thời lượng khoảng 4 phút trong demo nhóm. Chạy với `MOCK_AI=true` và nói rõ là mock; nếu đã có key và quota thì chạy thêm một request live ở bước 3.
+Ngày: 30/11/2026. Thời lượng khoảng 4 phút trong demo nhóm. Chạy với `MOCK_AI=true` và nói rõ là mock; nếu đã có key và quota thì chạy thêm một request live ở bước 1.
 
 ## Chuẩn bị (trước buổi học)
 
 ```bash
 cd services/ai-service
-uv sync && uv run pytest -q          # kỳ vọng: 451 passed
+uv sync && uv run pytest -q          # kỳ vọng: 451 passed (450 passed, 1 skipped nếu không có Docker)
 docker build -t algobloom-ai-service .
 docker run -d --name ai-demo -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
 curl -s localhost:8001/health        # {"status":"ok",...,"mock_ai":true}

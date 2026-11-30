@@ -7,9 +7,9 @@ Owner: **Long** (AI Pedagogical Service)
 - **Authentication:** Every `/internal/ai/*` request MUST include `X-Internal-API-Key: <INTERNAL_API_KEY>`. Missing or invalid keys MUST return `401 Unauthorized` without calling the model provider. `GET /health` is an unauthenticated liveness probe that exposes no configuration or secrets, so Docker healthchecks do not need the key.
 - **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, listed as stable in the Gemini docs on 2026-11-30; no live call made yet). With `MOCK_AI=false` the service calls Gemini `generateContent` over REST with `responseJsonSchema` structured output; the key travels only in the `x-goog-api-key` header.
 - **Resilience:**
-  - Exponential backoff with jitter on upstream `429 Too Many Requests` / `503`.
+  - Exponential backoff with jitter on upstream `429`, transient `5xx` and connection errors.
   - Deterministic `MOCK_AI=true` mode returning valid, realistic fixtures for local development and CI without consuming Gemini quota.
-- **Stack decision (merged in PR #23):** Use **Python FastAPI** without altering the HTTP contract below. Dependency versions and the model-provider adapter are finalized and tested in the T13 implementation PR (#11). See the decision record linked below.
+- **Stack decision (merged in PR #23):** Use **Python FastAPI** without altering the HTTP contract below. Dependency versions and the model-provider adapter are finalized and tested in the T13 implementation (issue #11, PR #24). See the decision record linked below.
 
 ## Internal HTTP Contract
 

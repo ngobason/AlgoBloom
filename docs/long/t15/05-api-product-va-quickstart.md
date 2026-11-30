@@ -19,7 +19,7 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 | Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 25 s) | Access log; chưa đo live |
 | Tiết kiệm quota | Tỉ lệ cache hit `ai_cache` | ≥ 50% khi cả lớp nộp cùng bài | Gateway |
 | Chất lượng gợi ý | Gợi ý bị đánh giá là "lộ lời giải" khi chấm tay | 0 trên 27 gợi ý của bộ đánh giá | `evaluation/`: hai người chấm độc lập `hint-review.csv`, `--score-review` |
-| Học sinh xin gợi ý | Big-O đúng trên 7 ca mà luật "chỉ nhìn verdict" sai | Vượt luật này (McNemar) | `evaluation/` (`uv run python -m evaluation.run`), chưa chạy live |
+| Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`), chưa chạy live |
 | Giáo viên tạo đề | Đề qua hết kiểm tra chương trình trong sandbox (giới hạn, generator, sample, thời gian, bộ nhớ) | ≥ 70% trên 10 yêu cầu | `evaluation/`, trước bước kiểm chứng của Judge |
 
 Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt.
