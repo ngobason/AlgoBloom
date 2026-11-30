@@ -191,7 +191,7 @@ def render_markdown(conditions: dict, analyze: dict | None, generate: dict | Non
             lines += [f"- `{w['id']}`: `{w['detected']}`, expected one of {', '.join(w['expected'])}"
                       for w in analyze["wrong_answers"]]
     if generate:
-        lines += ["", "## generate-problem", "", "| Metric | Value |", "|---|---|",
+        lines += ["", "## generate-problem", "", "| Metric | Value (95% CI) |", "|---|---|",
                   f"| Requests (excluding probes) | {generate['requests']} |",
                   f"| Valid problem returned | {_pct(generate['valid_problem'])} |"]
         lines += [f"| Outcome {k} | {v} |" for k, v in sorted(generate["outcomes"].items())]
@@ -199,9 +199,10 @@ def render_markdown(conditions: dict, analyze: dict | None, generate: dict | Non
         lines += [f"| All program checks pass (of all requests) | {_pct(generate['all_checks_pass'])} |"]
         lines += [f"| Probe {k} | {v} |" for k, v in generate["probes"].items()]
         lines += [f"| Latency p50 / p95 (answered) | {_latency(generate['latency'])} |"]
-    lines += ["", "Hint quality needs a manual rating: fill the `rating` column of hint-review.csv",
-              "(0 = spoils the solution, 1 = unhelpful, 2 = useful), then run `--score-ratings`.", ""]
-    return "\n".join(lines)
+    if analyze:
+        lines += ["", "Hint quality needs a manual rating: fill the `rating` column of hint-review.csv",
+                  "(0 = spoils the solution, 1 = unhelpful, 2 = useful), then run `--score-ratings`."]
+    return "\n".join(lines) + "\n"
 
 
 def _latency(lat: dict) -> str:
@@ -221,6 +222,8 @@ async def main_async(args: argparse.Namespace) -> int:
     llm = _default_llm(settings)
     policy = RetryPolicy(max_retries=settings.max_retries, base_backoff_ms=settings.base_backoff_ms)
     exec_mode = _exec_mode(args.exec, llm.model_version)
+    if exec_mode == "local" and llm.model_version != MOCK_MODEL_VERSION and args.task != "analyze":
+        print("warning: model-written programs will run on this machine without isolation", file=sys.stderr)
     delay = args.delay if args.delay is not None else (0.0 if settings.mock_ai else 6.0)
     build_info = json.loads((ANALYZE / "build_info.json").read_text(encoding="utf-8"))
     conditions = {
