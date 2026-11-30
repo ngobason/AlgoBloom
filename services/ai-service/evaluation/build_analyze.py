@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -52,16 +53,26 @@ def _measure_in_docker(ids: list[str], repeats: int) -> dict:
         shutil.copytree(HERE, root / "analyze", ignore=shutil.ignore_patterns("requests", "build_info.json"))
         for path in [root, *root.rglob("*")]:
             path.chmod(0o755 if path.is_dir() else 0o644)  # the container user is not the file owner
-        proc = subprocess.run(
-            ["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,exec,size=512m",
-             "--cpus", "1", "--memory", "2g", "--pids-limit", "128", "--cap-drop", "ALL",
-             "--security-opt", "no-new-privileges", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "TMPDIR=/tmp",
-             "-v", f"{root}:/w:ro", "-w", "/w", SANDBOX_IMAGE,
-             "python", "-m", "evaluation.measure_analyze", "/w/analyze", str(repeats), *ids],
-            stdout=subprocess.PIPE, text=True, timeout=3600, check=False)
+        name = f"algobloom-eval-build-{uuid.uuid4().hex[:12]}"
+        try:
+            proc = subprocess.run(
+                ["docker", "run", "--rm", "--name", name, "--network", "none", "--read-only",
+                 "--tmpfs", "/tmp:rw,exec,size=512m", "--cpus", "1", "--memory", "2g", "--memory-swap", "2g",
+                 "--pids-limit", "128", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                 "--log-driver", "none", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "TMPDIR=/tmp",
+                 "-v", f"{root}:/w:ro", "-w", "/w", SANDBOX_IMAGE,
+                 "python", "-m", "evaluation.measure_analyze", "/w/analyze", str(repeats), *ids],
+                stdout=subprocess.PIPE, text=True, timeout=3600, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SystemExit(f"measurement in the sandbox failed ({type(exc).__name__})") from None
+        finally:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=60, check=False)
     if proc.returncode != 0:
         raise SystemExit("measurement in the sandbox failed (is the image built? see evaluation/README.md)")
-    return json.loads(proc.stdout)
+    try:
+        return json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise SystemExit("measurement in the sandbox returned no result") from None
 
 
 def request_body(case: dict, measured: dict) -> dict:

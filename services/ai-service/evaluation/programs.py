@@ -29,71 +29,7 @@ MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 MAX_TIME_LIMIT_MS = 10_000  # model-chosen limits are clamped to this
 COMPILE_TIMEOUT_S = 120
 
-_LAUNCHER_C = r"""
-#include <errno.h>
-#include <fcntl.h>
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/resource.h>
-#include <sys/time.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
-/* launcher [-t MS] [-c CPU_S] [-f BYTES] REPORT PROGRAM [ARGS...]
-   Runs PROGRAM in its own process group with the given limits, kills the group when the wall
-   limit passes or the program ends, and writes "maxrss signal exitcode wall_us timed_out" to
-   REPORT ("-" = stderr; the program's own stderr then goes to /dev/null). */
-static volatile sig_atomic_t expired = 0;
-static void on_alarm(int sig) { (void)sig; expired = 1; }
-int main(int argc, char **argv) {
-    long limit_ms = 0, cpu_s = 0, fsize = 0;
-    int i = 1;
-    for (; i + 1 < argc && argv[i][0] == '-' && argv[i][1] && !argv[i][2]; i += 2) {
-        if (argv[i][1] == 't') limit_ms = atol(argv[i + 1]);
-        else if (argv[i][1] == 'c') cpu_s = atol(argv[i + 1]);
-        else if (argv[i][1] == 'f') fsize = atol(argv[i + 1]);
-        else return 125;
-    }
-    if (argc - i < 2) return 125;
-    const char *report = argv[i];
-    char **cmd = argv + i + 1;
-    int to_stderr = strcmp(report, "-") == 0;
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    pid_t pid = fork();
-    if (pid < 0) return 125;
-    if (pid == 0) {
-        setpgid(0, 0);
-        if (cpu_s > 0) { struct rlimit r = {cpu_s, cpu_s + 1}; setrlimit(RLIMIT_CPU, &r); }
-        if (fsize > 0) { struct rlimit r = {fsize, fsize}; setrlimit(RLIMIT_FSIZE, &r); }
-        if (to_stderr) { int fd = open("/dev/null", O_WRONLY); if (fd >= 0) dup2(fd, 2); }
-        execvp(cmd[0], cmd);
-        _exit(127);
-    }
-    setpgid(pid, pid);
-    if (limit_ms > 0) {
-        struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = on_alarm; sigaction(SIGALRM, &sa, 0);
-        struct itimerval it = {{0, 0}, {limit_ms / 1000, (limit_ms % 1000) * 1000}};
-        setitimer(ITIMER_REAL, &it, 0);
-    }
-    int status = 0; struct rusage ru;
-    while (wait4(pid, &status, 0, &ru) < 0) {
-        if (errno != EINTR) return 125;
-        if (expired) kill(-pid, SIGKILL);
-    }
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    kill(-pid, SIGKILL); /* background children of the program do not outlive it */
-    long wall_us = (t1.tv_sec - t0.tv_sec) * 1000000L + (t1.tv_nsec - t0.tv_nsec) / 1000;
-    FILE *f = to_stderr ? stderr : fopen(report, "w");
-    if (!f) return 125;
-    fprintf(f, "\nREPORT %ld %d %d %ld %d\n", (long)ru.ru_maxrss, WIFSIGNALED(status) ? WTERMSIG(status) : 0,
-            WIFEXITED(status) ? WEXITSTATUS(status) : -1, wall_us, (int)expired);
-    fclose(f);
-    return 0;
-}
-"""
+LAUNCHER_SOURCE = Path(__file__).resolve().parent / "sandbox" / "launcher.c"
 
 
 class CompileError(Exception):
@@ -145,11 +81,13 @@ def _shim_dir() -> Path:
 
 @cache
 def _launcher() -> Path:
+    if baked := os.environ.get("ALGOBLOOM_LAUNCHER"):  # set in the sandbox image
+        return Path(baked)
     cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         raise CompileError("no C compiler found for the launcher (set CC)")
     src, binary = _scratch() / "launcher.c", _scratch() / "launcher"
-    src.write_text(_LAUNCHER_C, encoding="utf-8")
+    shutil.copyfile(LAUNCHER_SOURCE, src)
     proc = subprocess.run([cc, "-O2", str(src), "-o", str(binary)], capture_output=True, text=True, check=False,
                           timeout=60)
     if proc.returncode != 0:
