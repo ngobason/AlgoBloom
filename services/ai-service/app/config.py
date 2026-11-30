@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     max_retries: int = Field(default=3, ge=0, le=10)
     base_backoff_ms: int = Field(default=1000, ge=1)
 
+    # Raw request body cap, checked before JSON parsing (413 PAYLOAD_TOO_LARGE).
+    max_body_bytes: int = Field(default=524_288, ge=1_024)
+
     # Total per-request budget, retries included.
     analyze_deadline_ms: int = Field(default=25_000, ge=1_000)
     generate_deadline_ms: int = Field(default=90_000, ge=1_000)
