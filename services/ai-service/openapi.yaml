@@ -133,6 +133,8 @@ paths:
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/GenerateUnprocessable'
         '500':
@@ -211,6 +213,8 @@ paths:
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':
@@ -269,6 +273,7 @@ components:
       enum:
         - UNAUTHORIZED
         - VALIDATION_ERROR
+        - PAYLOAD_TOO_LARGE
         - UNSATISFIABLE_REQUEST
         - UPSTREAM_RATE_LIMITED
         - UPSTREAM_UNAVAILABLE
@@ -333,6 +338,21 @@ components:
                 - field: subtask_timings
                   reason: must contain at least 1 item
               request_id: req-9a8b7c6d-2002
+              retryable: false
+    PayloadTooLarge:
+      description: Raw body exceeds `MAX_BODY_BYTES` (default 524288); rejected before JSON parsing
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body is too large.
+              details:
+                - field: body
+                  reason: must be at most 524288 bytes
+              request_id: req-9a8b7c6d-2010
               retryable: false
     GenerateUnprocessable:
       description: |

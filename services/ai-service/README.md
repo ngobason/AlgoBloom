@@ -41,6 +41,7 @@ All errors use the same envelope as the public Gateway `ErrorResponse`, plus `re
 |---|---|---|---|
 | `UNAUTHORIZED` | 401 | Missing/wrong internal key | Misconfiguration → public `500 INTERNAL_ERROR`, alert; never retry |
 | `VALIDATION_ERROR` | 422 | Body fails request schema | Gateway/contract bug → public `500 INTERNAL_ERROR`; never retry |
+| `PAYLOAD_TOO_LARGE` | 413 | Raw body over `MAX_BODY_BYTES` (default 512 KiB) | Gateway should cap student input first (e.g. public `422`); if it still happens → public `500`; never retry |
 | `UNSATISFIABLE_REQUEST` | 422 | Model cannot honour tags/difficulty/limits without changing them | Generate job `FAILED` with this `error_code` |
 | `INVALID_MODEL_OUTPUT` | 502 | Not JSON, fails response schema or business rules | Generate job `FAILED`; analyze → public `500`; may retry later |
 | `UPSTREAM_RATE_LIMITED` | 503 + `Retry-After` | Provider 429 persisted after retries | Analyze → public `429 RATE_LIMITED` with `retry_after_seconds`; generate job `FAILED` |
