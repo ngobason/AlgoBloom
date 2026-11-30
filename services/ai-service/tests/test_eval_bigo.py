@@ -81,3 +81,26 @@ def test_notation_only_not_mathematics():
     assert not matches("O(N + Q)", ["O(N)"])
     assert not matches("O(N^2 log N)", ["O(N^2)"])
     assert not matches("O(log N)", ["O(N log N)"])
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("O(N + Q)", "O(Q + N)"),
+        ("O(Q sqrt N + N)", "O(N + Q sqrt N)"),
+        ("O(N + sqrt(N)*Q)", "O(N + Q sqrt N)"),
+        ("O((Q + N) sqrt N)", "O((N + Q) sqrt N)"),
+        ("O(sqrt(N)*(N+Q))", "O((N + Q) sqrt N)"),
+        ("O(N*Q + N)", "O(N * Q)"),
+        ("O(N + Q*N)", "O(N * Q)"),
+        ("O(N log N + N)", "O(N log N)"),
+        ("O(N*Q) = O(N^2)", "O(N^2)"),
+    ],
+)
+def test_equivalent_sums(a, b):
+    assert normalize(a) == normalize(b)
+
+
+def test_sums_keep_independent_terms():
+    assert normalize("O(N + Q)") == "n+q"
+    assert normalize("O(N^2 + N log N)") != normalize("O(N^2)")  # only factor-subset terms are dropped

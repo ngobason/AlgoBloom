@@ -59,18 +59,65 @@ def _factor_kind(token: str) -> int:
     return 0
 
 
-def _sorted_factors(s: str) -> str:
-    """Order the factors of a single product: "lognn" and "nlogn" are the same."""
-    if any(c in s for c in "+-/()"):
-        return s
-    tokens = _FACTOR_RE.findall(s)
-    if "".join(tokens) != s:
-        return s
-    return "".join(sorted(tokens, key=lambda t: (_factor_kind(t), t)))
+def _split_top(s: str, sep: str) -> list[str]:
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(s):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if c == sep and depth == 0:
+            parts.append(s[start:i])
+            start = i + 1
+    return [*parts, s[start:]]
+
+
+def _factors(term: str) -> list[str] | None:
+    """Factors of one product ("nlogn" -> ["n", "logn"]); a group "(n+q)" is one factor."""
+    tokens, pos = [], 0
+    while pos < len(term):
+        if term[pos] == "(":
+            depth, end = 0, pos
+            for end in range(pos, len(term)):
+                depth += {"(": 1, ")": -1}.get(term[end], 0)
+                if depth == 0:
+                    break
+            if depth:
+                return None
+            tokens.append("(" + _canonical(term[pos + 1:end]) + ")")
+            pos = end + 1
+            continue
+        m = _FACTOR_RE.match(term, pos)
+        if not m:
+            return None
+        tokens.append(m.group())
+        pos = m.end()
+    return tokens
+
+
+def _factor_key(token: str) -> tuple[int, str]:
+    return (4 if token.startswith("(") else _factor_kind(token), token)
+
+
+def _canonical(s: str) -> str:
+    """Sorted factors in each term, sorted terms, and terms dominated by another term dropped:
+    "q+nq" -> "nq" (N <= N*Q), "qsqrtn+n" -> "n+qsqrtn". Anything unparsed stays as it is."""
+    terms = []
+    for term in _split_top(s, "+"):
+        factors = _factors(term) if term and not any(c in term for c in "-/") else None
+        terms.append((term, None) if factors is None else ("".join(sorted(factors, key=_factor_key)), factors))
+    kept = []
+    for text, factors in terms:
+        dominated = factors is not None and any(
+            other is not None and len(other) > len(factors) and all(other.count(f) >= factors.count(f) for f in factors)
+            for _, other in terms)
+        if not dominated and text not in kept:
+            kept.append(text)
+    return "+".join(sorted(kept))
 
 
 def normalize(text: str) -> str:
-    s = text.lower().replace("\\mathcal(o)", "o").replace("\\mathcal{o}", "o").replace("\\mathcal o", "o")
+    s = text.lower()
+    if "=" in s:  # "O(N*Q) = O(N^2)": the last form is the answer
+        s = s.rsplit("=", 1)[1]
+    s = s.replace("\\mathcal(o)", "o").replace("\\mathcal{o}", "o").replace("\\mathcal o", "o")
     s = s.replace("**", "^")
     s = _SUPER_RUN_RE.sub(lambda m: "^(" + "".join(_SUPER[c] for c in m.group()) + ")", s)
     s = _wrapped(s.translate(_CHARS))
@@ -86,7 +133,7 @@ def normalize(text: str) -> str:
         s = _SINGLE_PAREN_RE.sub(r"\1", s)
     for pattern, repl in _POWER_RULES:
         s = pattern.sub(repl, s)
-    return _sorted_factors(s)
+    return _canonical(s)
 
 
 def matches(detected: str, accepted: list[str]) -> bool:
