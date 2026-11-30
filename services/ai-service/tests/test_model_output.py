@@ -179,3 +179,18 @@ def test_model_output_schemas_are_built_once_and_not_mutated(make_client):
         assert c.post("/internal/ai/analyze-complexity", headers=AUTH, json=ANALYZE_REQUEST).status_code == 200
     assert json.dumps(_model_output_schema(), sort_keys=True) == before
     assert "$schema" not in a and "model_version" not in a["properties"]
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda p: p.update(sample_cases=p["sample_cases"] * 6),  # 12 > 10 cases
+        lambda p: p["sample_cases"][0].update(input="1\n" * 1001),
+        lambda p: p["sample_cases"][0].update(explanation="x" * 1001),
+    ],
+)
+def test_oversized_sample_cases_are_502(make_client, mutate):
+    problem = json.loads(_fixture("generate_problem"))
+    mutate(problem)
+    err = _bad_output(_generate_with(make_client, json.dumps(problem)))
+    assert any(d["field"].startswith("sample_cases") for d in err["details"])

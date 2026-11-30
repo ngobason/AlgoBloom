@@ -49,7 +49,7 @@ All errors use the same envelope as the public Gateway `ErrorResponse`, plus `re
 | `UPSTREAM_TIMEOUT` | 504 | Request deadline reached | Analyze → public `500`; generate job `FAILED` |
 | `INTERNAL_ERROR` | 500 | Unexpected error, or the provider rejected the request (400/401/403/404: bad key, bad model ID, bad request) | Public `500 INTERNAL_ERROR`; alert, since it usually means misconfiguration |
 
-The public `ErrorBody.code` enum has no 502/503/504 equivalents; adding a public `SERVICE_UNAVAILABLE` is a contract change for Gateway to decide.
+Gateway should map any code it does not recognise by HTTP status (4xx/5xx → public `500 INTERNAL_ERROR`), so adding an AI error code is not a breaking change. The public `ErrorBody.code` enum has no 502/503/504 equivalents; adding a public `SERVICE_UNAVAILABLE` is a contract change for Gateway to decide.
 
 **Retry semantics:**
 - `MAX_RETRIES` counts retries **after** the first call: `MAX_RETRIES=3` means at most 4 provider calls.
@@ -64,7 +64,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 255 tests, offline (incl. contract tests vs openapi.yaml)
+uv run pytest -q                          # 258 tests, offline (incl. contract tests vs openapi.yaml)
 uv run pytest -q --cov                    # + line/branch coverage of app/
 cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY + MOCK_AI=false for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
