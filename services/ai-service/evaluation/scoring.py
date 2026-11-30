@@ -37,11 +37,14 @@ def baseline_answers(request: dict) -> dict[str, str]:
     return {"always O(N^2)": "O(N^2)", "verdict rule (no code)": rule}
 
 
-def analyze_record(case: dict, problem: dict, outcome: dict) -> dict:
+def analyze_record(case: dict, problem: dict, outcome: dict, request: dict | None = None) -> dict:
     """outcome: {"response": dict} on 200, or {"error": {"code", "details"}}; plus latency_ms."""
     optimal = is_optimal(case, problem)
+    rule = baseline_answers(request)["verdict rule (no code)"] if request else None
     record = {"id": case["id"], "verdict": outcome.get("verdict"), "expected": case["expected"],
-              "optimal": optimal, "tricky": bool(case.get("tricky")), "latency_ms": outcome.get("latency_ms")}
+              "optimal": optimal, "tricky": bool(case.get("tricky")),
+              "rule_correct": None if rule is None else matches(rule, case["expected"]),
+              "latency_ms": outcome.get("latency_ms")}
     if "response" in outcome:
         response = outcome["response"]
         record.update(
@@ -94,6 +97,8 @@ def summarize_analyze(records: list[dict], baselines: dict[str, dict] | None = N
     groups["slower than target"] = [r for r in records if not r["optimal"]]
     groups["already optimal"] = [r for r in records if r["optimal"]]
     groups["tricky"] = [r for r in records if r["tricky"]]
+    # Where the verdict-only rule is wrong, a right answer must come from reading the code.
+    groups["verdict rule wrong"] = [r for r in records if r.get("rule_correct") is False]
     outcomes: dict[str, int] = {}
     for r in records:
         outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1

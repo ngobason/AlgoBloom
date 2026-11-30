@@ -136,7 +136,7 @@ async def run_analyze(agent, only: list[str] | None, delay: float) -> list[dict]
             await asyncio.sleep(delay)
         outcome = await _call(agent, request)
         outcome["verdict"] = request["verdict"]
-        record = scoring.analyze_record(case, problems[case["problem"]], outcome)
+        record = scoring.analyze_record(case, problems[case["problem"]], outcome, request)
         records.append(record)
         print(f"analyze  {case['id']:<26} {record['outcome']:<22} {record['detected'] or '-':<14} "
               f"{'correct' if record['correct'] else 'wrong'}", flush=True)

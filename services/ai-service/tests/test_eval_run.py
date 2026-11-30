@@ -90,6 +90,13 @@ def test_baselines_need_no_model():
     assert scored["verdict rule (no code)"]["count"] == 2 and scored["always O(N^2)"]["count"] == 0
 
 
+def test_group_where_the_verdict_rule_is_wrong():
+    request = {"verdict": "AC", "target_complexity": "O(N log N)", "subtask_timings": [{"status": "AC"}]}
+    record = scoring.analyze_record(CASE, TARGET, {"response": ANALYSIS, "verdict": "AC"}, request)
+    assert record["rule_correct"] is False  # the rule would copy the target, the answer is O(N^2)
+    assert scoring.summarize_analyze([record])["complexity_correct_by_group"]["verdict rule wrong"]["count"] == 1
+
+
 def test_wilson_interval_stays_inside_0_100():
     assert scoring._rate(0, 5)["ci95"][0] == 0.0 and scoring._rate(5, 5)["ci95"][1] == 100.0
 
