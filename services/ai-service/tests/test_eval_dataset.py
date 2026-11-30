@@ -2,6 +2,7 @@
 
 import json
 import sys
+import time
 
 import pytest
 
@@ -26,6 +27,31 @@ def test_run_reports_runtime_error():
 def test_run_stops_at_the_time_limit():
     result = programs.run([sys.executable, "-I", "-c", "while True: pass"], b"", 300)
     assert result.status == "TLE" and result.time_ms == 301 and result.stdout == b""
+
+
+def test_run_kills_background_children(tmp_path):
+    marker = tmp_path / "late"
+    result = programs.run(["/bin/sh", "-c", f"(sleep 1; touch {marker}) & echo hi"], b"", 5000)
+    assert result.status == "OK" and result.stdout == b"hi\n"
+    time.sleep(1.5)
+    assert not marker.exists()
+
+
+def test_run_reports_the_programs_own_memory():
+    ballast = bytearray(300 * 1024 * 1024)  # a large parent must not inflate the child's figure
+    result = programs.run(["/bin/sh", "-c", "exit 0"], b"", 5000)
+    del ballast
+    assert result.status == "OK" and 0 < result.memory_kb < 20_000
+
+
+def test_run_fails_on_oversized_output():
+    cmd = [sys.executable, "-I", "-c", "import sys; sys.stdout.buffer.write(b'x' * (65 * 1024 * 1024))"]
+    assert programs.run(cmd, b"", 10_000).status == "RE"
+
+
+def test_compile_accepts_common_headers(tmp_path):
+    source = "#include <bits/stdc++.h>\nint main() { std::stringstream s; std::list<int> l; std::complex<double> c; }\n"
+    assert programs.compile_cpp(source, tmp_path).is_file()
 
 
 def test_same_tokens_ignores_whitespace_layout():
