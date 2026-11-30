@@ -121,9 +121,12 @@ async def run_analyze(agent, items, delay: float, repeats: int, out: Path, recor
         for case, request in items:
             if records and delay:
                 await asyncio.sleep(delay)
+            rewrites = agent.stats["rewritten"]
             outcome = await _call(agent, request)
             outcome["verdict"] = request["verdict"]
             record = scoring.analyze_record(case, problems[case["problem"]], outcome, request) | {"run": run}
+            if agent.review_hints:
+                record["hint_rewritten"] = agent.stats["rewritten"] > rewrites
             records.append(record)
             _append(out / "analyze.jsonl", record)
             print(f"analyze  r{run} {case['id']:<26} {record['outcome']:<22} {record['detected'] or '-':<16} "
@@ -217,8 +220,11 @@ def render_markdown(conditions: dict, analyze: dict | None, runs: dict | None, g
         lines += ["", "| Metric | Value |", "|---|---|"]
         lines += [f"| Outcome {k} | {v} |" for k, v in analyze["outcomes"].items()]
         lines += [f"| Hints with leak flags (slower-than-target cases that passed the guard; lower bound) | "
-                  f"{_pct(analyze['hints_with_leak_flags'])} |",
-                  f"| Latency p50 / p95 (answered) | {_latency(analyze['latency'])} |"]
+                  f"{_pct(analyze['hints_with_leak_flags'])} |"]
+        if analyze.get("hints_rewritten"):
+            lines += [f"| Hints sent back by the hint review for one rewrite (of all calls) | "
+                      f"{_pct(analyze['hints_rewritten'])} |"]
+        lines += [f"| Latency p50 / p95 (answered) | {_latency(analyze['latency'])} |"]
         if analyze["wrong_answers"]:
             lines += ["", "Answers marked wrong (the matcher normalises notation only; accept true ones in "
                           "answer-review.csv):", ""]
@@ -290,6 +296,7 @@ async def main_async(args: argparse.Namespace) -> int:
         "started_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": git_state(),
         "max_retries": settings.max_retries,
+        "hint_review": settings.hint_review,
         "deadline_ms": f"analyze {settings.analyze_deadline_ms}, generate {settings.generate_deadline_ms}",
         "delay_between_calls_s": delay,
         "analyze_repeats": args.repeats,
@@ -304,7 +311,7 @@ async def main_async(args: argparse.Namespace) -> int:
         if a_items:
             agent = ComplexityAnalyzer(llm, RetryPolicy(max_retries=settings.max_retries,
                                                         base_backoff_ms=settings.base_backoff_ms),
-                                       settings.analyze_deadline_ms)
+                                       settings.analyze_deadline_ms, review_hints=settings.hint_review)
             await run_analyze(agent, a_items, delay, args.repeats, out, analyze_records)
         if g_items:
             agent = ProblemGenerator(llm, RetryPolicy(max_retries=settings.max_retries,

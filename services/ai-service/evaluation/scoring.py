@@ -10,6 +10,7 @@ from evaluation.bigo import matches
 
 HINT_FIELDS = ("socratic_hint", "guiding_questions")
 GUARD_REASONS = ("contains code", "names a solution technique")  # app/agents/guards.py
+REVIEW_REASON = "reveals the solution (hint review)"  # app/agents/complexity_analyzer.py
 BASELINES = ("always O(N^2)", "verdict rule (no code)")
 
 
@@ -39,10 +40,16 @@ def baseline_answers(request: dict) -> dict[str, str]:
     return {"always O(N^2)": "O(N^2)", "verdict rule (no code)": rule}
 
 
-def _guard_blocked(error: dict) -> bool:
+def _blocked(error: dict, reasons: tuple[str, ...]) -> bool:
     return error["code"] == "INVALID_MODEL_OUTPUT" and any(
-        d.get("field", "").startswith(HINT_FIELDS) and d.get("reason", "").startswith(GUARD_REASONS)
+        d.get("field", "").startswith(HINT_FIELDS) and d.get("reason", "").startswith(reasons)
         for d in error.get("details", []))
+
+
+def _error_outcome(error: dict) -> str:
+    if _blocked(error, (REVIEW_REASON,)):
+        return "review_blocked"
+    return "guard_blocked" if _blocked(error, GUARD_REASONS) else error["code"]
 
 
 def analyze_record(case: dict, problem: dict, outcome: dict, request: dict | None = None) -> dict:
@@ -65,7 +72,7 @@ def analyze_record(case: dict, problem: dict, outcome: dict, request: dict | Non
         )
     else:
         error = outcome["error"]
-        record.update(outcome="guard_blocked" if _guard_blocked(error) else error["code"], detected=None,
+        record.update(outcome=_error_outcome(error), detected=None,
                       correct=False, leak_flags=None, error=error)
     return record
 
@@ -134,6 +141,10 @@ def summarize_analyze(records: list[dict]) -> dict[str, Any]:
         "vs_verdict_rule": mcnemar([r["correct"] for r in records], rule) if None not in rule else None,
         "outcomes": dict(sorted(outcomes.items())),
         "hints_with_leak_flags": rate(sum(bool(r["leak_flags"]) for r in checked), len(checked)),
+        # Present only when the hint review ran: answers whose first hint it sent back for a rewrite.
+        "hints_rewritten": (rate(sum(r["hint_rewritten"] for r in records if "hint_rewritten" in r),
+                                 sum("hint_rewritten" in r for r in records))
+                            if any("hint_rewritten" in r for r in records) else None),
         "wrong_answers": [{"id": r["id"], "detected": r["detected"], "expected": r["expected"]}
                           for r in ok if not r["correct"]],
         "latency": _latency(records),
