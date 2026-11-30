@@ -42,12 +42,14 @@ Mọi `POST /internal/ai/*` cần header `X-Internal-API-Key: <INTERNAL_API_KEY>
 
 ### 3.3. Ví dụ request và response
 
+Các lệnh dưới chạy từ thư mục `services/ai-service` (tiếp theo mục 3.1).
+
 Thành công (`200`, mock):
 
 ```bash
 curl -s -X POST localhost:8001/internal/ai/analyze-complexity \
   -H 'X-Internal-API-Key: change-me' -H 'X-Request-ID: req-demo-200' -H 'Content-Type: application/json' \
-  -d @docs/long/t12/examples/analyze-complexity.request.json
+  -d @../../docs/long/t12/examples/analyze-complexity.request.json
 ```
 ```json
 {"detected_complexity":"O(N^2)","target_complexity":"O(N log N)",
@@ -58,16 +60,28 @@ curl -s -X POST localhost:8001/internal/ai/analyze-complexity \
 ```
 
 Thiếu key (`401`):
+```bash
+curl -s -X POST localhost:8001/internal/ai/analyze-complexity -H 'Content-Type: application/json' -d '{}'
+```
 ```json
 {"error":{"code":"UNAUTHORIZED","message":"Missing or invalid internal API key.","details":[],"request_id":"req-7bd4b2c532cb4393bfc3091f21283294","retryable":false}}
 ```
 
-Sai schema (`422`), request `{"tags":[],"difficulty":5000,...}`:
+Sai schema (`422`):
+```bash
+curl -s -X POST localhost:8001/internal/ai/generate-problem -H 'X-Internal-API-Key: change-me' \
+  -H 'X-Request-ID: req-demo-422' -H 'Content-Type: application/json' \
+  -d '{"tags":[],"difficulty":5000,"time_limit_ms":2000,"memory_limit_mb":256}'
+```
 ```json
 {"error":{"code":"VALIDATION_ERROR","message":"Request body failed schema validation.","details":[{"field":"difficulty","reason":"5000 is greater than the maximum of 3500"},{"field":"tags","reason":"[] should be non-empty"}],"request_id":"req-demo-422","retryable":false}}
 ```
 
-Body quá lớn (`413`, 600 000 byte):
+Body quá lớn (`413`):
+```bash
+head -c 600000 /dev/zero | tr '\0' ' ' | curl -s -X POST localhost:8001/internal/ai/analyze-complexity \
+  -H 'X-Internal-API-Key: change-me' -H 'X-Request-ID: req-demo-413' -H 'Content-Type: application/json' --data-binary @-
+```
 ```json
 {"error":{"code":"PAYLOAD_TOO_LARGE","message":"Request body is too large.","details":[{"field":"body","reason":"must be at most 524288 bytes"}],"request_id":"req-demo-413","retryable":false}}
 ```
@@ -80,7 +94,7 @@ Retry-After: 15
 {"error":{"code":"UPSTREAM_RATE_LIMITED","message":"Model provider rate limit persisted after 3 retries.","details":[{"field":"retry_after_seconds","reason":"15"}],"request_id":"req-9a8b7c6d-2006","retryable":true}}
 ```
 
-### 3.4. Cách Gateway xử lý lỗi
+### 3.4. Cách Gateway xử lý lỗi (đề xuất, chờ Khánh xác nhận)
 
 | Nhận từ AI service | Gateway nên làm |
 |---|---|
@@ -88,9 +102,10 @@ Retry-After: 15
 | `401`, `413`, `422 VALIDATION_ERROR` | Lỗi phía Gateway hoặc cấu hình: log theo `request_id`, trả public `500`, không retry. Nên chặn input học sinh quá lớn trước khi gọi |
 | `422 UNSATISFIABLE_REQUEST` | Job sinh đề `FAILED`, hiển thị `details[].reason` cho **giáo viên** dưới dạng văn bản thuần |
 | `502 INVALID_MODEL_OUTPUT` | Job `FAILED`; analyze trả public `500`. Không tự retry analyze |
-| `503` + `Retry-After` | Analyze: public `429 RATE_LIMITED` kèm thời gian chờ; generate: job `FAILED` hoặc xếp lại sau `Retry-After` |
+| `503` + `Retry-After` | Analyze: public `429 RATE_LIMITED` kèm thời gian chờ; generate: job `FAILED` |
 | `504` | Analyze: public `500`; generate: job `FAILED` |
-| Mã lạ | Xử lý theo HTTP status |
+| `500 INTERNAL_ERROR` | Public `500 INTERNAL_ERROR`; cảnh báo, vì thường là lỗi cấu hình (key hoặc model ID sai) |
+| Mã lạ | Theo HTTP status: 4xx/5xx → public `500 INTERNAL_ERROR` |
 
 Timeout HTTP của Gateway phải lớn hơn deadline của AI service (25 s cho analyze, 90 s cho generate). Không trả nguyên `error.details` ra API public.
 
