@@ -69,7 +69,7 @@ Phân tích timings phải xét trường hợp TLE là quan sát bị chặn b�
 |---|---|
 | Thiếu/sai internal key | 401, không gọi provider |
 | Input không đúng schema | 422, thông tin lỗi đã lọc |
-| Provider 429/503 | Backoff có jitter, số lần và tổng thời gian giới hạn |
+| Provider 429/5xx, lỗi kết nối | Backoff có jitter, số lần và tổng thời gian giới hạn (W14: mở rộng từ 429/503 sang 500/502/504 theo khuyến nghị của provider) |
 | Provider timeout | Dừng theo deadline, trả lỗi kiểm soát |
 | Model trả JSON/schema sai | Không chuyển response lỗi thành candidate thành công |
 | Hết retry | Dừng, báo lỗi rõ ràng để Gateway xử lý job |
