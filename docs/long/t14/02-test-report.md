@@ -1,0 +1,47 @@
+# Test report — AI Pedagogical Service
+
+Ngày: 30/11/2026. Nhánh `feat/w14-long-ai-quality` (chưa push). Lệnh: `cd services/ai-service && uv run pytest -q --cov`.
+
+## 1. Kết quả
+
+**258 passed, 0 failed, 0 skipped** (khoảng 2,5 s, offline, không gọi mạng). Coverage của `app/`: **98%** (620 statement, 114 branch).
+
+| File test | Số test | Kiểm tra |
+|---|---|---|
+| `test_health_and_auth.py` | 13 | `/health` không cần key; thiếu, rỗng hoặc sai key → 401 trước khi đọc body; `X-Request-ID`; key không vào log |
+| `test_validation.py` | 26 | JSON hỏng, body không phải object, vi phạm schema theo field, giới hạn kích thước, 413 (kể cả chunked), phân tách prompt chống injection |
+| `test_mock_endpoints.py` | 5 | `MOCK_AI=true` đúng schema, tất định, không mở kết nối mạng, trùng example trong spec |
+| `test_model_output.py` | 32 | Output sai (không phải JSON, thiếu field, sai luật tier, quá dài, `sample_cases` quá lớn) → 502; model không ghi đè `model_version`/`target_complexity`; từ chối → 422 |
+| `test_guards.py` | 54 | Gợi ý lộ code hoặc tên kỹ thuật bị chặn; câu Big-O hợp lệ không bị chặn nhầm; chạy tuyến tính trên chuỗi dài |
+| `test_retry.py` | 19 | Backoff tăng gấp đôi, jitter, `Retry-After`, `MAX_RETRIES=3` là 4 lần gọi, 5xx tạm thời được retry, 4xx dừng ngay, deadline, 504 |
+| `test_gemini_client.py` | 44 | Hình dạng request (key trong header, không trong URL), parse response, map lỗi 429/5xx/kết nối/bị chặn, response dị dạng → 502, đầu-cuối qua app |
+| `test_config.py` | 24 | Mặc định khớp `.env.example`, mọi key trong `.env.example` là setting thật, base URL https, model ID, preflight khi cấu hình sai |
+| `test_contract.py` | 41 | Route khớp `openapi.yaml`; enum mã lỗi khớp; response thật của từng status (200/401/413/422/500/502/503/504) khớp schema trong spec; mọi example hợp lệ |
+
+Ngoài pytest:
+- `docker build` và `docker run`: healthcheck `healthy`, uid 10001, 401/200/200/422; cấu hình sai với 2 worker → exit 3, không lộ secret.
+- Load test: xem [`../t15/04-performance.md`](../t15/04-performance.md).
+- Contract test được thử ngược (thủ công, ngày 30/11): xoá `413` khỏi spec thì 5 test fail.
+
+## 2. Lỗi tìm ra và đã sửa
+
+| Lỗi | Phát hiện bởi | Sửa ở |
+|---|---|---|
+| File trên ổ ExFAT có quyền 700, user non-root trong image không đọc được code | `docker run` | `COPY --chown` (`306bdb8`) |
+| Lỗi cấu hình của pydantic in nguyên biến môi trường, kể cả key | `docker run` với cấu hình sai | `hide_input_in_errors` (`8174645`) |
+| uvicorn dựng app hai lần | Log khởi động | Cache app (`644acb9`) |
+| Kết nối treo ăn hết deadline mà không retry | Review | Connect timeout 5 s |
+| Base URL rỗng hoặc thiếu scheme bị coi là lỗi mạng tạm thời (503) | Review | Kiểm tra trong `Settings`, lỗi giao thức không retry |
+| Response dị dạng của provider → 500 thay vì 502 | Review | Parse chặt trong `extract_text` |
+| Code học sinh có thể đóng thẻ `</student_submission>` để chèn lệnh | Review | Phân tách dữ liệu bằng dòng BEGIN/END mang id ngẫu nhiên mỗi request |
+| Bộ lọc gợi ý chặn nhầm "C++", "for (almost)…", câu Big-O; bỏ sót số nhiều, gạch nối, tiếng Việt | Review | Viết lại pattern, thêm test |
+| Một regex của bộ lọc chạy theo bình phương độ dài chuỗi | Review (đo thời gian) | Giới hạn lặp, chạy sau khi schema đã cắt độ dài |
+| Nhiều worker + cấu hình sai → uvicorn khởi động lại worker mãi | Review trên Docker | `app.preflight`, exit code 3 |
+| Script verify của compose (PR #33) xoá volume dev và không bắt lỗi spec 403 | Chạy thử PR của Nam | Đã comment trên PR #33 (phần của Nam) |
+
+## 3. Chưa kiểm thử
+
+- **Gemini thật:** chưa có key. Client đã test với transport giả lập. Cần một lần gọi live để xác nhận header `x-goog-api-key` với generateContent, `anyOf` ở gốc `responseJsonSchema`, chất lượng gợi ý và prompt injection với model thật.
+- **Tích hợp Gateway → AI → Judge:** Gateway chưa gọi AI service; chưa có transcript với DB thật.
+- **Hiệu năng live:** chỉ có số đo mock.
+- Phần chưa phủ trong `app/` (coverage 98%): nhánh dựng app từ biến môi trường khi khởi động uvicorn, nhánh retry khi deadline đã hết sẵn, nhánh lỗi nạp schema của `preflight`, và vòng sinh lại id phân tách (chỉ chạy khi id trùng nội dung, gần như không xảy ra).
