@@ -53,6 +53,7 @@ time limit changes without a rebuild.
 ```bash
 uv run python -m evaluation.run                                              # mock: pipeline check, baselines
 MOCK_AI=false GEMINI_API_KEY=... uv run python -m evaluation.run --repeats 3 # live, 6 s between calls
+MOCK_AI=false LLM_PROVIDER=openrouter OPENROUTER_API_KEY=... uv run python -m evaluation.run --repeats 3
 uv run python -m evaluation.run --task analyze --only lis-quadratic ng-stack
 ```
 

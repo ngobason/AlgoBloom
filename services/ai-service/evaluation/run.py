@@ -3,10 +3,11 @@
 Usage (from services/ai-service):
     uv run python -m evaluation.run                       # MOCK_AI from the environment / .env
     MOCK_AI=false GEMINI_API_KEY=... uv run python -m evaluation.run --repeats 3
+    MOCK_AI=false LLM_PROVIDER=openrouter OPENROUTER_API_KEY=... uv run python -m evaluation.run --repeats 3
     uv run python -m evaluation.run --score-review evaluation/results/<run>
 
-The agents are the same objects the HTTP routes use (prompt, retry, schema check, hint guard),
-so this path (prompt, retry, schema check, guard) is the one the routes use. Model-written programs run only in the sandbox
+The agents are the same objects the HTTP routes use (prompt, retry, schema check, hint guard).
+Model-written programs run only in the sandbox
 (one container per program, see sandbox.py); --exec local is allowed only with the mock, whose
 programs are our own fixture. Results are written as they come in, so a crash or Ctrl-C keeps
 what was already paid for.
@@ -91,7 +92,7 @@ def exec_mode(requested: str, model_version: str) -> str:
 
 
 def _out_dir(base: Path, model_version: str) -> Path:
-    stem = f"{datetime.now(UTC):%Y-%m-%d}-{model_version}"
+    stem = f"{datetime.now(UTC):%Y-%m-%d}-{model_version.replace('/', '_').replace(':', '_')}"
     path, i = base / stem, 2
     while path.exists():
         path, i = base / f"{stem}-{i}", i + 1
@@ -281,7 +282,9 @@ async def main_async(args: argparse.Namespace) -> int:
     out = _out_dir(Path(args.out) if args.out else HERE / "results", llm.model_version)
     conditions: dict[str, Any] = {
         "model_version": llm.model_version,
-        "thinking_level": settings.gemini_thinking_level or "provider default",
+        "provider": "mock" if settings.mock_ai else settings.llm_provider,
+        "thinking_level": (settings.gemini_thinking_level or "provider default")
+                          if settings.llm_provider == "gemini" else "provider default",
         "temperature": "provider default",
         "max_output_tokens": settings.gemini_max_output_tokens,
         "started_utc": datetime.now(UTC).isoformat(timespec="seconds"),
