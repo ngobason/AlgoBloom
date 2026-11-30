@@ -9,6 +9,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends g++ \
  && rm -rf /var/lib/apt/lists/* \
  && gcc -O2 -o /usr/local/bin/algobloom-launch /tmp/launcher.c \
+ && sha256sum /tmp/launcher.c | cut -c1-64 > /usr/local/share/algobloom-launcher.sha256 \
  && rm /tmp/launcher.c \
  && useradd --uid 10002 --no-create-home --shell /usr/sbin/nologin sandbox
 ENV ALGOBLOOM_LAUNCHER=/usr/local/bin/algobloom-launch

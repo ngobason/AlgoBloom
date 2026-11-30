@@ -61,7 +61,9 @@ A live run with `--repeats 3` makes 27 × 3 + 11 = 92 requests; each can use up 
 with provider errors (bad key, model id or quota). Model-written programs run only in the sandbox: one
 container per compile or run, no network, read-only root (the work directory is writable only while
 compiling, with a file-size cap), no capabilities, capped CPU, memory, swap, pids, files and output; the
-launcher is PID 1, kills every other process before reporting and measures memory from the cgroup. `--exec local` is refused unless the client is the mock (whose programs are our fixture).
+launcher is PID 1, kills every other process before reporting and measures memory as the container's cgroup
+peak minus its memory before the program started (a few MB of page cache remain, so it reads slightly above
+a judge's maxrss). The run refuses to start on a stale image or a host without cgroup v2. `--exec local` is refused unless the client is the mock (whose programs are our fixture).
 
 Results go to `results/<UTC date>-<model>/` (with a `-2`, `-3` suffix if it exists). `analyze.jsonl` /
 `generate.jsonl` (every response) are appended as each call finishes; `summary.md` / `summary.json` (scores

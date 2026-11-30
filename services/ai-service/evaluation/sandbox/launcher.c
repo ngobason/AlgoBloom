@@ -38,6 +38,11 @@ int main(int argc, char **argv) {
 #ifdef __linux__
     prctl(PR_SET_DUMPABLE, 0); /* the program (same uid) cannot open /proc/1/mem */
 #endif
+    long long baseline = 0; /* container memory before the program starts (launcher, page cache) */
+    if (getpid() == 1) {
+        FILE *cur = fopen("/sys/fs/cgroup/memory.current", "r");
+        if (cur) { if (fscanf(cur, "%lld", &baseline) != 1) baseline = 0; fclose(cur); }
+    }
     clock_gettime(CLOCK_MONOTONIC, &t0);
     pid_t pid = fork();
     if (pid < 0) return 125;
@@ -58,7 +63,11 @@ int main(int argc, char **argv) {
     int status = 0; struct rusage ru;
     while (wait4(pid, &status, 0, &ru) < 0) {
         if (errno != EINTR) return 125;
-        if (expired) kill(-pid, SIGKILL);
+        if (expired) { /* the program may have left its group: kill it, the group and, as PID 1, everyone */
+            kill(pid, SIGKILL);
+            kill(-pid, SIGKILL);
+            if (getpid() == 1) kill(-1, SIGKILL);
+        }
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     kill(-pid, SIGKILL); /* background children of the program do not outlive it */
@@ -80,7 +89,8 @@ int main(int argc, char **argv) {
         FILE *peak = fopen("/sys/fs/cgroup/memory.peak", "r");
         long long bytes = 0;
         if (peak) {
-            if (fscanf(peak, "%lld", &bytes) == 1 && bytes / 1024 > maxrss) maxrss = (long)(bytes / 1024);
+            if (fscanf(peak, "%lld", &bytes) == 1 && (bytes - baseline) / 1024 > maxrss)
+                maxrss = (long)((bytes - baseline) / 1024);
             fclose(peak);
         }
     }

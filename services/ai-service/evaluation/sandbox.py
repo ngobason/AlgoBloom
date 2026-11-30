@@ -6,6 +6,7 @@ container goes away with it). Containers have no network, a read-only root, no c
 limited CPU/memory/swap/pids/open files and no log storage; output is read with a size cap.
 """
 
+import hashlib
 import subprocess
 import threading
 import uuid
@@ -23,12 +24,24 @@ class SandboxError(Exception):
 
 
 def docker_available(image: str = IMAGE) -> str | None:
-    """None if usable, else the reason."""
+    """None if usable, else the reason. Fails closed on a stale image (built from another
+    launcher.c) or a host where the container's cgroup memory peak cannot be read."""
+    rebuild = f"docker build -t {image} evaluation/sandbox"
     try:
-        proc = subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=30, check=False)
+        proc = subprocess.run(["docker", "run", "--rm", "--network", "none", "--log-driver", "none", image, "sh", "-c",
+                               "cat /usr/local/share/algobloom-launcher.sha256 && test -r /sys/fs/cgroup/memory.peak"],
+                              capture_output=True, text=True, timeout=120, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"docker not usable ({type(exc).__name__})"
-    return None if proc.returncode == 0 else f"image {image} not found (docker build -t {image} evaluation/sandbox)"
+    if proc.returncode == 125 or "Unable to find image" in proc.stderr:
+        return f"image {image} not found ({rebuild})"
+    expected = hashlib.sha256(programs.LAUNCHER_SOURCE.read_bytes()).hexdigest()
+    lines = proc.stdout.split()
+    if not lines or lines[0] != expected:
+        return f"image {image} is stale ({rebuild})"
+    if proc.returncode != 0:
+        return "the container cannot read its cgroup memory peak (cgroup v2 needed); memory checks would fail open"
+    return None
 
 
 def _base_args(name: str, workdir: Path, writable: bool, fsize: int | None = None) -> list[str]:
@@ -96,8 +109,9 @@ def _execute(args: list[str], name: str, stdin: bytes, timeout_s: float,
 
 
 def _daemon_failed(code: int | None, err: str) -> bool:
-    """docker run exits 125 when the daemon could not start the container."""
-    return code == 125 or err.lstrip().startswith("docker:")
+    """docker run exits 125 when the daemon could not start the container (126/127: the command
+    could not run). Program output alone (e.g. g++ diagnostics under '#line 1 "docker:"') never counts."""
+    return code == 125 or (code in (126, 127) and err.lstrip().startswith("docker:"))
 
 
 class DockerRunner:
@@ -127,8 +141,9 @@ class DockerRunner:
         _, err, killed, code = _execute(args, cname, b"", programs.COMPILE_TIMEOUT_S + STARTUP_ALLOWANCE_S, 1 << 20)
         if _daemon_failed(code, err):
             raise SandboxError(f"docker failed to compile: {err[-300:]}")
-        if killed or not (self.workdir / name).is_file():
-            raise programs.CompileError(("compilation timed out" if killed else err[-2000:]) or "compilation failed")
+        timed_out = killed or code in (124, 137)  # 124/137: `timeout -s KILL` fired
+        if timed_out or code != 0 or not (self.workdir / name).is_file():  # a killed linker can leave a partial file
+            raise programs.CompileError(("compilation timed out" if timed_out else err[-2000:]) or "compilation failed")
         return f"/w/{name}"
 
     def run(self, cmd: list[str], stdin: bytes, time_limit_ms: int) -> programs.RunResult:
