@@ -73,6 +73,13 @@ docker build -t algobloom-ai-service .
 docker run --rm -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
 ```
 
+Load test (closed loop, N workers back to back; prints p50/p95/p99, throughput, error rate and the run conditions):
+
+```bash
+INTERNAL_API_KEY=change-me uv run python loadtest/run.py --endpoint analyze -c 10 -d 30 --warmup 5 --out result.json
+```
+With `MOCK_AI=true` the numbers measure the service itself, not Gemini; label live-provider runs separately.
+
 Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the agents without touching routes:
 
 | Module | Responsibility |
