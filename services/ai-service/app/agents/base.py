@@ -2,6 +2,7 @@
 
 import copy
 from collections.abc import Callable
+from functools import cache
 import json
 import logging
 from typing import Any
@@ -13,8 +14,13 @@ from app.llm_client import LLMClient, LLMRequest, ModelOutputError, RetryPolicy,
 log = logging.getLogger("algobloom.ai.agents")
 
 
+@cache
 def output_schema(response_schema_name: str, service_owned: tuple[str, ...]) -> dict[str, Any]:
-    """Response schema minus the fields the service fills itself (sent to the model)."""
+    """Response schema minus the fields the service fills itself (sent to the model).
+
+    Built once per (schema, fields) and shared across requests, so callers must treat the result
+    as read-only (it is only serialised into the provider request).
+    """
     schema = copy.deepcopy(schemas.load(response_schema_name))
     schema.pop("$schema", None)
     schema["required"] = [f for f in schema["required"] if f not in service_owned]

@@ -164,3 +164,18 @@ def test_oversized_or_malformed_problem_fields_are_502(make_client, field, value
     problem[field] = value
     err = _bad_output(_generate_with(make_client, json.dumps(problem)))
     assert field in [d["field"] for d in err["details"]]
+
+
+def test_model_output_schemas_are_built_once_and_not_mutated(make_client):
+    from app.agents.base import output_schema
+    from app.agents.problem_generator import _model_output_schema
+
+    a = output_schema("analyze-complexity.response", ("model_version", "target_complexity"))
+    assert a is output_schema("analyze-complexity.response", ("model_version", "target_complexity"))
+    before = json.dumps(_model_output_schema(), sort_keys=True)
+    c = make_client()
+    for _ in range(3):
+        assert c.post("/internal/ai/generate-problem", headers=AUTH, json=GENERATE_REQUEST).status_code == 200
+        assert c.post("/internal/ai/analyze-complexity", headers=AUTH, json=ANALYZE_REQUEST).status_code == 200
+    assert json.dumps(_model_output_schema(), sort_keys=True) == before
+    assert "$schema" not in a and "model_version" not in a["properties"]

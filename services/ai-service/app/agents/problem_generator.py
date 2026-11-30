@@ -1,4 +1,5 @@
 import re
+from functools import cache
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -41,6 +42,12 @@ def _plain(reason: str) -> str:
     return " ".join(_CONTROL_RE.sub(" ", reason).split())
 
 
+@cache
+def _model_output_schema() -> dict[str, Any]:
+    """What the model may return: a problem or a refusal. Shared, read-only."""
+    return {"anyOf": [output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED), UNSATISFIABLE_SCHEMA]}
+
+
 class ProblemGenerator(Agent):
     async def run(self, request: dict[str, Any]) -> dict[str, Any]:
         data = await self.ask_json(
@@ -48,7 +55,7 @@ class ProblemGenerator(Agent):
                 task=TASK,
                 system=prompts.GENERATE_SYSTEM,
                 user=prompts.generate_user(request),
-                output_schema={"anyOf": [output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED), UNSATISFIABLE_SCHEMA]},
+                output_schema=_model_output_schema(),
             )
         )
         if data.get("unsatisfiable") is not None:
