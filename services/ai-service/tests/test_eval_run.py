@@ -242,6 +242,7 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     (out,) = tmp_path.iterdir()
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["conditions"]["model_version"] == "mock-fixture-v1"
+    assert summary["conditions"]["provider"] == "mock"
     assert summary["analyze"]["by_group"]["all cases"]["model"]["count"] == 1  # mock always answers O(N^2)
     assert summary["analyze_runs"]["runs"] == 2
     report = (out / "summary.md").read_text(encoding="utf-8")
@@ -254,6 +255,12 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     with (out / "answer-review.csv").open(newline="", encoding="utf-8") as f:
         assert [r["id"] for r in csv.DictReader(f)] == ["lis-nlogn"]
     assert len((out / "analyze.jsonl").read_text(encoding="utf-8").splitlines()) == 4
+
+
+def test_out_dir_name_is_safe_for_vendor_model_ids(tmp_path):
+    first = run._out_dir(tmp_path, "google/gemini-3.8-flash")
+    assert first.parent == tmp_path and first.name.endswith("-google_gemini-3.8-flash")
+    assert run._out_dir(tmp_path, "google/gemini-3.8-flash").name == first.name + "-2"
 
 
 def test_unknown_ids_are_rejected(monkeypatch, tmp_path):
