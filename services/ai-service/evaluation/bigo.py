@@ -1,11 +1,12 @@
 """Compare Big-O strings written in different styles.
 
 "O(N log N)", "O(n·log₂n)", "O(n \\log n)", "Θ(log N · N)" and "O(n*log(n))" all normalise to
-"nlogn". Notation is normalised (spelling, factor and term order, N·N -> N^2), and a term
-contained in another term of the same sum is dropped (Q + NQ -> NQ); nothing else of the
-mathematics: "O(N + Q)" and "O(N)" stay different, so each case lists every form it accepts
-(e.g. Q = N makes "O(N*Q)" and "O(N^2)" equivalent). Only the first bound is scored ("O(N) time,
-O(1) space" -> N) unless bounds are added with '+'. A lower bound (Ω) never matches.
+"nlogn". Notation is normalised (spelling, factor and term order, N·N -> N^2, constant
+factors), and a term contained in another term of the same sum is dropped (Q + NQ -> NQ);
+nothing else of the mathematics: "O(N + Q)" and "O(N)" stay different, so each case lists every
+form it accepts (e.g. Q = N makes "O(N*Q)" and "O(N^2)" equivalent). Bounds joined by + or ×
+combine, a bound labelled space is ignored, other multi-bound answers never match (manual review).
+A lower bound (Ω) never matches.
 """
 
 import re
@@ -32,27 +33,62 @@ _POWER_RULES = (
     (re.compile(r"^(\w)\1\1$"), r"\1^3"),
     (re.compile(r"^(\w)\1$"), r"\1^2"),
 )
+_GROUP_POWER_RE = re.compile(r"\^(?:\d+(?:\.\d+)?|[a-z])")
 _FACTOR_RE = re.compile(r"phi\^\w|log(?:\^\d+)?(?:log)*\w|sqrt\w|[\d.]+\^\w|[a-z]\^[\d.]+|\w")
 
 
-def _wrapped(s: str) -> str:
-    """Contents of every O(...)/Θ(...) joined with '+': "O(N) + O(Q)" -> "N+Q"; no wrapper: as is."""
-    parts, pos = [], 0
+_PRODUCT_SEPARATORS = {"", "*", "×", "·", "⋅", "\\cdot", "\\times"}
+_CLAUSE_RE = re.compile(r"[,;]|\band\b|\bwhile\b")
+_SPACE_WORDS = ("space", "memory", "bộ nhớ")
+
+
+def _bounds(s: str) -> list[tuple[str, str]]:
+    """(separator before it, contents) of every O(...)/Θ(...)/Ω(...) in s."""
+    found, pos = [], 0
     while m := _WRAPPER_RE.search(s, pos):
-        if not parts and m.group(1) in ("ω", "omega"):
-            return "omega:" + s  # a lower bound is not an answer to "what is the complexity"
         depth, start, end = 1, m.end(), len(s)
         for i in range(start, len(s)):
             depth += {"(": 1, ")": -1}.get(s[i], 0)
             if depth == 0:
                 end = i
                 break
-        parts.append(s[start:end])
+        found.append((s[pos:m.start()] if found else "", m.group(1), s[start:end]))
         pos = end + 1
-        nxt = _WRAPPER_RE.search(s, pos)
-        if not nxt or s[pos:nxt.start()].strip() != "+":
-            break  # "O(N) time, O(1) space": the first bound is the answer
-    return "+".join(parts) if parts else s
+    return found
+
+
+def _wrapped(s: str) -> str:
+    """The bound being claimed, as one expression; no wrapper: s as is.
+
+    "O(N) + O(Q)" -> "(N)+(Q)", "O(N) * O(log N)" -> "(N)(log N)", "time O(N log N), space O(N)"
+    -> "N log N". Several bounds joined some other way ("O(N) build, O(Q log N) queries") are
+    ambiguous and returned unparsed, so they never match and go to manual review.
+    """
+    clauses = [c for c in _CLAUSE_RE.split(s) if _WRAPPER_RE.search(c)]
+    if len(clauses) > 1:
+        timed = [c for c in clauses if not any(w in c for w in _SPACE_WORDS)]
+        if len(timed) != 1:
+            return "unparsed:" + s
+        s = timed[0]
+    if "=" in s:  # "O(N*Q) = O(N^2)", "time = O(N)": the last form is the answer
+        s = s.rsplit("=", 1)[1]
+    bounds = _bounds(s)
+    if not bounds:
+        return s
+    if bounds[0][1] in ("ω", "omega"):
+        return "omega:" + s  # a lower bound is not an answer to "what is the complexity"
+    if len(bounds) == 1:
+        return bounds[0][2]
+    out = f"({bounds[0][2]})"
+    for sep, _, body in bounds[1:]:
+        sep = sep.strip()
+        if sep == "+":
+            out += f"+({body})"
+        elif sep in _PRODUCT_SEPARATORS:
+            out += f"({body})"
+        else:
+            return "unparsed:" + s
+    return out
 
 
 def _factor_kind(token: str) -> int:
@@ -90,20 +126,34 @@ def _factors(term: str) -> list[str] | None:
                     break
             if depth:
                 return None
-            tokens.append(prefix + _canonical(term[pos + 1:end]) + ")")
+            inner = _canonical(term[pos + 1:end])
             pos = end + 1
-            if term.startswith("^", pos):  # (nm)^2: the power belongs to the group
-                m = re.compile(r"\^[\w.]+").match(term, pos)
-                if not m:
+            power = _GROUP_POWER_RE.match(term, pos)
+            if not prefix and not power and "+" not in inner:
+                sub = _factors(inner)  # (n log n) is just n·log n
+                if sub is None:
                     return None
-                tokens[-1] += m.group()
-                pos = m.end()
+                tokens += sub
+                continue
+            tokens.append((prefix or "(") + inner + ")" + (power.group() if power else ""))
+            if power:  # (nm)^2: the power belongs to the group
+                pos = power.end()
             continue
         m = _FACTOR_RE.match(term, pos)
         if not m:
             return None
         tokens.append(m.group())
         pos = m.end()
+    # constant factors do not change a bound (2n -> n); x^0.5 -> sqrt x, x^1.5 -> x sqrt x
+    expanded = []
+    for t in tokens:
+        if re.fullmatch(r"([a-z])\^0\.5", t):
+            expanded.append("sqrt" + t[0])
+        elif re.fullmatch(r"([a-z])\^1\.5", t):
+            expanded += [t[0], "sqrt" + t[0]]
+        elif not re.fullmatch(r"[\d.]+", t) or len(tokens) == 1:
+            expanded.append(t)
+    tokens = expanded
     # n·n -> n^2 (single-letter factors only)
     merged = []
     for t in dict.fromkeys(tokens):
@@ -121,6 +171,7 @@ def _canonical(s: str) -> str:
     "q+nq" -> "nq" (N <= N*Q), "qsqrtn+n" -> "n+qsqrtn". Anything unparsed stays as it is."""
     terms = []
     for term in _split_top(s, "+"):
+        term = re.sub(r"/[\d.]+$", "", term)  # n^2/2 -> n^2
         factors = _factors(term) if term and not any(c in term for c in "-/") else None
         terms.append((term, None) if factors is None else ("".join(sorted(factors, key=_factor_key)), factors))
     kept = []
@@ -135,8 +186,6 @@ def _canonical(s: str) -> str:
 
 def normalize(text: str) -> str:
     s = text.lower()
-    if "=" in s:  # "O(N*Q) = O(N^2)": the last form is the answer
-        s = s.rsplit("=", 1)[1]
     s = s.replace("\\mathcal(o)", "o").replace("\\mathcal{o}", "o").replace("\\mathcal o", "o")
     s = s.replace("**", "^")
     s = _SUPER_RUN_RE.sub(lambda m: "^(" + "".join(_SUPER[c] for c in m.group()) + ")", s)

@@ -22,8 +22,9 @@ How to read the numbers:
   `--repeats 3`. Group tables and review sheets use run 1; other runs add per-run accuracy and the cases
   whose result changed (incomplete runs are left out).
 - **Matcher.** Big-O answers are compared after normalising notation (spelling, factor and term order,
-  N·N = N^2) and dropping a term contained in another term of the same sum (Q + NQ = NQ). Only the first
-  bound counts ("O(N) time, O(1) space" is O(N)). Accepted answers are the tight bound plus the textbook bound where listed. Rejected
+  N·N = N^2, constant factors) and dropping a term contained in another term of the same sum (Q + NQ = NQ).
+  Bounds joined by + or × combine; a bound labelled space is ignored ("O(N) time, O(1) space" is O(N)); other
+  multi-bound answers ("O(N) build, O(log N) per query") are left for manual review. Accepted answers are the tight bound plus the textbook bound where listed. Rejected
   answers are listed in `summary.md` and `answer-review.csv`; accepting one changes the "after review" score
   only, and both scores are reported.
 - **Leak flags** are problem-specific keywords on cases slower than the target that passed the production guard.

@@ -124,3 +124,29 @@ def test_first_bound_is_scored_and_repeated_factors_merge():
     assert normalize("O(N log N) time, O(N) space") == "nlogn"
     assert normalize("O(N*N*log N)") == normalize("O(N^2 log N)")
     assert normalize("O((N M)^2)") == normalize("O((M N)^2)")
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("O(N) * O(log N)", "O(N log N)"),
+        ("O(Q) · O(N)", "O(N Q)"),
+        ("O((N log N))", "O(N log N)"),
+        ("O((N·Q))", "O(N Q)"),
+        ("O(N * (N log N))", "O(N^2 log N)"),
+        ("O((NM)^2 K)", "O(K (NM)^2)"),
+        ("O(2N)", "O(N)"),
+        ("O(N^2/2)", "O(N^2)"),
+        ("O(N*N^0.5)", "O(N sqrt N)"),
+        ("O(N√N + Q√N)", "O(Q sqrt N + N sqrt N)"),
+        ("Time = O(N log N), Space = O(N)", "O(N log N)"),
+        ("time O(N log N), space O(N)", "O(N log N)"),
+    ],
+)
+def test_more_equivalent_forms(a, b):
+    assert normalize(a) == normalize(b)
+
+
+@pytest.mark.parametrize("text", ["O(N) build, O(Q log N) queries", "O(N) preprocessing, O(log N) per query"])
+def test_ambiguous_multi_bound_answers_never_match(text):
+    assert not matches(text, ["O(N)", "O(N + Q)", "O(N + Q log N)", "O(log N)"])
