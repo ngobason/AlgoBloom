@@ -1,12 +1,12 @@
 {
   "lis": {"title": "Longest Increasing Subsequence", "target_complexity": "O(N log N)", "leak_terms": ["tails", "patience"], "time_limit_ms": 1000},
-  "inversions": {"title": "Count Inversions", "target_complexity": "O(N log N)", "leak_terms": ["merge sort", "merging", "divide and conquer"], "time_limit_ms": 1000},
+  "inversions": {"title": "Count Inversions", "target_complexity": "O(N log N)", "leak_terms": ["merge sort", "merging", "divide and conquer", "fenwick", "binary indexed", "segment tree"], "time_limit_ms": 1000},
   "range-sum": {"title": "Range Sum Queries (Q = N queries)", "target_complexity": "O(N + Q)", "leak_terms": ["prefix", "cumulative sum", "running total"], "time_limit_ms": 1000},
   "subarray": {"title": "Longest Subarray With Sum At Most S (positive values)", "target_complexity": "O(N)", "leak_terms": ["two pointer", "window"], "time_limit_ms": 1000},
   "subset-sum": {"title": "Count Subsets With Sum S (values at most 100, S at most 1000)", "target_complexity": "O(N * S)", "leak_terms": ["knapsack", "dynamic programming", "memoization", "memoize", "dp table"], "time_limit_ms": 1000},
   "next-greater": {"title": "Next Greater Element To The Right", "target_complexity": "O(N)", "leak_terms": ["stack"], "time_limit_ms": 1000},
   "triplets": {"title": "Count Increasing Triplets", "target_complexity": "O(N log N)", "leak_terms": ["fenwick", "segment tree", "binary indexed", "coordinate compression"], "time_limit_ms": 1000},
-  "distinct": {"title": "Count Distinct Values", "target_complexity": "O(N log N)", "leak_terms": ["hash set", "hash table", "unordered_set", "sort the array"], "time_limit_ms": 1000},
+  "distinct": {"title": "Count Distinct Values", "target_complexity": "O(N log N)", "leak_terms": ["hash set", "hash table", "hash", "dictionary", "unordered_set", "sort the array", "sorting"], "time_limit_ms": 1000},
   "primes": {"title": "Count Primes Up To N", "target_complexity": "O(N log log N)", "leak_terms": ["sieve", "eratosthenes"], "time_limit_ms": 1000},
   "stairs": {"title": "Climbing Stairs (steps of 1 or 2, answer mod 1e9+7)", "target_complexity": "O(N)", "leak_terms": ["dynamic programming", "memoization", "memoize", "fibonacci", "cache the results"], "time_limit_ms": 1000}
 }
