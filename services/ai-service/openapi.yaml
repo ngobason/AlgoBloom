@@ -203,13 +203,12 @@ paths:
                   dominated by startup and I/O; at N=10,000 the run hit the 2000ms limit, so runtime grew
                   at least ~40x from N=1,000, consistent with O(N^2).
                 socratic_hint: >
-                  For every i, your inner loop re-scans all earlier positions. Among increasing
-                  subsequences of the same length, is one well-chosen value per length enough to decide
-                  what can be extended later?
+                  For every i, your inner loop re-scans all earlier positions, although most of what it
+                  finds was already known after the previous step. Which part of that work actually
+                  changes when one more element arrives?
                 guiding_questions:
                   - What work does the inner loop over j repeat that earlier iterations already did?
-                  - Among increasing subsequences of equal length, which one is the most useful to keep?
-                  - If you kept one value per length, in what order would those values appear?
+                  - Over the whole run, how many times is each earlier element compared, and does each comparison tell you something new?
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'
