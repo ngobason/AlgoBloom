@@ -42,8 +42,8 @@ All errors use the same envelope as the public Gateway `ErrorResponse`, plus `re
 | `UNAUTHORIZED` | 401 | Missing/wrong internal key | Misconfiguration → public `500 INTERNAL_ERROR`, alert; never retry |
 | `VALIDATION_ERROR` | 422 | Body fails request schema | Gateway/contract bug → public `500 INTERNAL_ERROR`; never retry |
 | `PAYLOAD_TOO_LARGE` | 413 | Raw body over `MAX_BODY_BYTES` (default 512 KiB) | Gateway should cap student input first (e.g. public `422`); if it still happens → public `500`; never retry |
-| `UNSATISFIABLE_REQUEST` | 422 | Model cannot honour tags/difficulty/limits without changing them | Generate job `FAILED` with this `error_code` |
-| `INVALID_MODEL_OUTPUT` | 502 | Not JSON, fails response schema or business rules; or the provider blocked, truncated (`MAX_TOKENS`/`SAFETY`) or returned an empty answer (detail field `model_output`) | Generate job `FAILED`; analyze → public `500`; may retry later |
+| `UNSATISFIABLE_REQUEST` | 422 | Model refuses (`{"unsatisfiable": {"field", "reason"}}`) because tags/difficulty/limits cannot be honoured without changing them | Generate job `FAILED` with this `error_code` |
+| `INVALID_MODEL_OUTPUT` | 502 | Not JSON, fails response schema or business rules; or the provider blocked, truncated (`MAX_TOKENS`/`SAFETY`) or returned an empty answer (detail field `model_output`); or the analyze hint contains code or names a solution technique (`app/agents/guards.py`); response fields are length-capped in the schemas | Generate job `FAILED`; analyze → public `500`. Do not auto-retry analyze (a student's code can steer the model into it repeatedly) and keep these 502s out of any circuit breaker |
 | `UPSTREAM_RATE_LIMITED` | 503 + `Retry-After` | Provider 429 persisted after retries | Analyze → public `429 RATE_LIMITED` with `retry_after_seconds`; generate job `FAILED` |
 | `UPSTREAM_UNAVAILABLE` | 503 + `Retry-After` | Provider 503 persisted after retries | Same as above |
 | `UPSTREAM_TIMEOUT` | 504 | Request deadline reached | Analyze → public `500`; generate job `FAILED` |
@@ -64,7 +64,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 179 tests, offline (incl. contract tests vs openapi.yaml)
+uv run pytest -q                          # 251 tests, offline (incl. contract tests vs openapi.yaml)
 uv run pytest -q --cov                    # + line/branch coverage of app/
 cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY + MOCK_AI=false for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
