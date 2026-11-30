@@ -20,7 +20,8 @@ BASE_URL = "https://openrouter.ai/api/v1"
 CONNECT_TIMEOUT_S = 5.0
 _MAX_MESSAGE_LEN = 200
 _ENUM_RE = re.compile(r"^[a-z_]{1,40}$")
-_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*\n(.*)\n\s*```\s*$", re.DOTALL)
+# 408: upstream timed out; worth another try within the deadline.
+_RETRYABLE = ProviderError.RETRYABLE_STATUSES | {408}
 
 
 def _enum(value: Any) -> str:
@@ -38,36 +39,49 @@ def _error_text(error: Any, fallback: str) -> str:
     return fallback
 
 
-def _status_of(error: Any) -> int | None:
+def _provider_error(status: int, message: str, retry_after_s: float | None = None) -> ProviderError:
+    return ProviderError(status, message, retry_after_s, retryable=status in _RETRYABLE)
+
+
+def _body_error(error: Any) -> ProviderError:
+    """Upstream failure reported inside an HTTP 200 body."""
     code = error.get("code") if isinstance(error, dict) else None
-    return code if isinstance(code, int) and 400 <= code <= 599 else None
+    status = code if isinstance(code, int) and 400 <= code <= 599 else 502
+    return _provider_error(status, _error_text(error, "upstream error"))
+
+
+def _text_of(content: Any) -> str | None:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):  # content parts; reasoning parts are not the answer
+        return "".join(p["text"] for p in content
+                       if isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str))
+    return None
 
 
 def extract_text(payload: Any) -> str:
     """Return the answer text or raise; reasons carry no prompt or answer content."""
     if not isinstance(payload, dict):
         raise ModelOutputError("provider response is not a JSON object")
-    if "error" in payload:  # upstream failure reported with HTTP 200
-        error = payload["error"]
-        raise ProviderError(_status_of(error) or 502, _error_text(error, "upstream error"))
+    if payload.get("error"):  # upstream failure reported with HTTP 200
+        raise _body_error(payload["error"])
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise ModelOutputError("provider returned no choices")
     choice = choices[0]
-    if "error" in choice:
-        error = choice["error"]
-        raise ProviderError(_status_of(error) or 502, _error_text(error, "upstream error"))
+    if choice.get("error"):
+        raise _body_error(choice["error"])
     finish = choice.get("finish_reason") or "stop"
     if finish == "error":
-        raise ProviderError(502, "upstream stopped with an error")
+        raise _provider_error(502, "upstream stopped with an error")
     if finish != "stop":
         raise ModelOutputError(f"generation stopped early ({_enum(finish)})")
     message = choice.get("message")
-    text = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(text, str) or not text.strip():
+    text = _text_of(message.get("content")) if isinstance(message, dict) else None
+    if not text or not text.strip():
         raise ModelOutputError("provider returned an empty answer")
-    fenced = _FENCE_RE.match(text)
-    return fenced.group(1) if fenced else text
+    # Returned unchanged (no fence stripping), as for Gemini, so JSON-validity rates compare.
+    return text
 
 
 class OpenRouterClient:
@@ -126,12 +140,8 @@ class OpenRouterClient:
             payload = None
         if response.status_code != 200:
             error = payload.get("error") if isinstance(payload, dict) else None
-            raise ProviderError(
-                response.status_code,
-                _error_text(error, f"HTTP {response.status_code}"),
-                retry_after_s=_retry_after_s(response),
-                # 408: upstream timed out; worth one more try within the deadline.
-                retryable=True if response.status_code == 408 else None,
+            raise _provider_error(
+                response.status_code, _error_text(error, f"HTTP {response.status_code}"), _retry_after_s(response)
             )
         return extract_text(payload)
 

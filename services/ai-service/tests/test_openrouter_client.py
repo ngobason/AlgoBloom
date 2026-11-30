@@ -66,13 +66,23 @@ def test_optional_max_tokens_and_no_schema():
     assert body["max_tokens"] == 4096 and body["response_format"] == {"type": "json_object"}
 
 
-@pytest.mark.parametrize("text, expected", [
-    ('{"a": 1}', '{"a": 1}'),
-    ('```json\n{"a": 1}\n```', '{"a": 1}'),
-    ('```\n{"a": 1}\n```\n', '{"a": 1}'),
-])
-def test_answer_text_and_code_fence(text, expected):
-    assert extract_text(ok_payload(text)) == expected
+@pytest.mark.parametrize("text", ['{"a": 1}', '```json\n{"a": 1}\n```'])
+def test_answer_text_is_returned_unchanged(text):
+    # No fence stripping: the same answer must count the same on both providers.
+    assert extract_text(ok_payload(text)) == text
+
+
+def test_content_parts_joined_and_reasoning_skipped():
+    payload = {"choices": [{"finish_reason": "stop", "message": {"content": [
+        {"type": "reasoning", "text": "thinking..."}, {"type": "text", "text": '{"a": '},
+        {"type": "text", "text": "1}"}, {"type": "image_url", "image_url": {}}]}}]}
+    assert extract_text(payload) == '{"a": 1}'
+
+
+def test_null_error_next_to_a_valid_answer_is_not_an_error():
+    payload = ok_payload('{"a": 1}') | {"error": None}
+    payload["choices"][0]["error"] = None
+    assert extract_text(payload) == '{"a": 1}'
 
 
 @pytest.mark.parametrize("payload, reason", [
@@ -93,12 +103,25 @@ def test_unusable_answers_raise_model_output_error(payload, reason):
     ({"error": {"code": 503, "message": "upstream overloaded"}}, 503),
     ({"error": {"code": "weird", "message": "x"}}, 502),
     ({"choices": [{"error": {"code": 429, "message": "rate limited"}, "finish_reason": "error"}]}, 429),
+    ({"error": {"code": 408, "message": "upstream timeout"}}, 408),
     (ok_payload("", finish="error"), 502),
 ])
 def test_errors_reported_with_http_200_are_retryable_provider_errors(payload, status):
     with pytest.raises(ProviderError) as exc:
         extract_text(payload)
     assert exc.value.status == status and exc.value.retryable
+
+
+def test_error_in_http_200_body_follows_status_retry_rules():
+    with pytest.raises(ProviderError) as exc:
+        extract_text({"error": {"code": 402, "message": "Insufficient credits"}})
+    assert not exc.value.retryable
+
+
+def test_http_200_with_non_json_body_is_model_output_error():
+    c, _ = client_with(lambda r: httpx.Response(200, text="<html>oops</html>"))
+    with pytest.raises(ModelOutputError, match="not a JSON object"):
+        run(c.complete_json(REQ))
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504])
@@ -154,7 +177,9 @@ def test_openrouter_needs_its_own_key():
     Settings(internal_api_key="k", mock_ai=False, llm_provider="openrouter", openrouter_api_key="o", _env_file=None)
 
 
-@pytest.mark.parametrize("model", ["gemini-3.8-flash", "google/../x", "google/a b", "/gemini", "google/"])
+@pytest.mark.parametrize("model", ["gemini-3.8-flash", "google/../x", "google/a b", "/gemini", "google/",
+                                   "openrouter/auto", "google/gemini-3.8-flash:online",
+                                   "google/gemini-3.8-flash:free", "google/gemini-3.8-flash:nitro"])
 def test_openrouter_model_id_is_restricted(model):
     with pytest.raises(ValidationError):
         Settings(internal_api_key="k", openrouter_model=model, _env_file=None)

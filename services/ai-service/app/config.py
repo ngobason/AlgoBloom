@@ -29,8 +29,11 @@ class Settings(BaseSettings):
     # Live provider when MOCK_AI=false. openrouter: same models through a paid route.
     llm_provider: Literal["gemini", "openrouter"] = "gemini"
     openrouter_api_key: SecretStr | None = None
+    # Plain vendor/model only: no openrouter/* routers and no :variants (web search, other
+    # models), so the model_version recorded is the model that answered.
     openrouter_model: str = Field(
-        default="google/gemini-3.8-flash", pattern=r"^[a-z0-9][a-z0-9.\-]{0,39}/[A-Za-z0-9][A-Za-z0-9.:\-]{0,63}$"
+        default="google/gemini-3.8-flash",
+        pattern=r"^[a-z0-9][a-z0-9.\-]{0,39}/[A-Za-z0-9][A-Za-z0-9.\-]{0,63}$",
     )
 
     # MAX_RETRIES counts retries after the first call: 3 means up to 4 provider calls.
@@ -48,6 +51,13 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("openrouter_model")
+    @classmethod
+    def _no_router_model(cls, value: str) -> str:
+        if value.startswith("openrouter/"):
+            raise ValueError("OPENROUTER_MODEL must name one model, not an openrouter/* router")
+        return value
 
     @field_validator("gemini_base_url", mode="before")
     @classmethod
