@@ -248,6 +248,10 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     assert summary["analyze_runs"]["runs"] == 2
     report = (out / "summary.md").read_text(encoding="utf-8")
     assert "not evidence of model quality" in report and "Baseline: verdict rule" in report
+    # Hint review on by default; the mock review passes every hint.
+    assert summary["conditions"]["hint_review"] is True
+    assert summary["analyze"]["hints_rewritten"]["count"] == 0 and summary["analyze"]["hints_rewritten"]["of"] == 2  # run 1
+    assert "Hints sent back by the hint review" in report
     assert "`lis-nlogn`: `O(N^2)`" in report
     with (out / "hint-review.csv").open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))

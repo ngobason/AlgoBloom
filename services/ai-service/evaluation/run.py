@@ -121,12 +121,12 @@ async def run_analyze(agent, items, delay: float, repeats: int, out: Path, recor
         for case, request in items:
             if records and delay:
                 await asyncio.sleep(delay)
-            rewrites = agent.stats["rewritten"]
+            before = dict(agent.stats)
             outcome = await _call(agent, request)
             outcome["verdict"] = request["verdict"]
             record = scoring.analyze_record(case, problems[case["problem"]], outcome, request) | {"run": run}
-            if agent.review_hints:
-                record["hint_rewritten"] = agent.stats["rewritten"] > rewrites
+            if agent.review_hints and agent.stats["reviewed"] > before["reviewed"]:
+                record["hint_rewritten"] = agent.stats["rewritten"] > before["rewritten"]
             records.append(record)
             _append(out / "analyze.jsonl", record)
             print(f"analyze  r{run} {case['id']:<26} {record['outcome']:<22} {record['detected'] or '-':<16} "
@@ -201,7 +201,8 @@ def render_markdown(conditions: dict, analyze: dict | None, runs: dict | None, g
     if analyze:
         lines += ["", "## analyze-complexity", "",
                   f"{analyze['cases']} cases, {analyze['answered']} answered (run 1). Cells: correct/total "
-                  "(%, 95% Wilson interval). Failed calls count as wrong.", "",
+                  "(%, 95% Wilson interval). Failed calls count as wrong, including answers blocked by the hint guard or "
+                  "review (the student sees no answer).", "",
                   "| Group | Model | " + " | ".join(f"Baseline: {b}" for b in scoring.BASELINES) + " |",
                   "|---|---|" + "---|" * len(scoring.BASELINES)]
         for name, row in analyze["by_group"].items():
@@ -222,7 +223,7 @@ def render_markdown(conditions: dict, analyze: dict | None, runs: dict | None, g
         lines += [f"| Hints with leak flags (slower-than-target cases that passed the guard; lower bound) | "
                   f"{_pct(analyze['hints_with_leak_flags'])} |"]
         if analyze.get("hints_rewritten"):
-            lines += [f"| Hints sent back by the hint review for one rewrite (of all calls) | "
+            lines += [f"| Hints sent back by the hint review for one rewrite (of reviewed calls) | "
                       f"{_pct(analyze['hints_rewritten'])} |"]
         lines += [f"| Latency p50 / p95 (answered) | {_latency(analyze['latency'])} |"]
         if analyze["wrong_answers"]:

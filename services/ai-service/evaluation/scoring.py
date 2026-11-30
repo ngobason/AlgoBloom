@@ -49,6 +49,9 @@ def _blocked(error: dict, reasons: tuple[str, ...]) -> bool:
 def _error_outcome(error: dict) -> str:
     if _blocked(error, (REVIEW_REASON,)):
         return "review_blocked"
+    if error["code"] == "INVALID_MODEL_OUTPUT" and any(d.get("field") == "hint_review"
+                                                       for d in error.get("details", [])):
+        return "review_invalid"  # the review itself answered badly (fails closed)
     return "guard_blocked" if _blocked(error, GUARD_REASONS) else error["code"]
 
 
@@ -141,7 +144,7 @@ def summarize_analyze(records: list[dict]) -> dict[str, Any]:
         "vs_verdict_rule": mcnemar([r["correct"] for r in records], rule) if None not in rule else None,
         "outcomes": dict(sorted(outcomes.items())),
         "hints_with_leak_flags": rate(sum(bool(r["leak_flags"]) for r in checked), len(checked)),
-        # Present only when the hint review ran: answers whose first hint it sent back for a rewrite.
+        # Present only when the hint review ran: of the calls it reviewed, those sent back for a rewrite.
         "hints_rewritten": (rate(sum(r["hint_rewritten"] for r in records if "hint_rewritten" in r),
                                  sum("hint_rewritten" in r for r in records))
                             if any("hint_rewritten" in r for r in records) else None),
