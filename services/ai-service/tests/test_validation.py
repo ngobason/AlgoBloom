@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST
@@ -136,3 +138,15 @@ def test_prompt_fence_cannot_be_closed_by_submission():
     assert begin < text.index(evil) < end  # the whole submission sits inside the real fence
     assert text.count(f"END STUDENT_SUBMISSION {nonce}") == 2  # once in the instructions, once closing
     assert prompts.analyze_user(ANALYZE_REQUEST) != prompts.analyze_user(ANALYZE_REQUEST)  # fresh id per call
+
+
+def test_absurdly_nested_json_is_422_not_500(client):
+    body = b"[" * 100_000 + b"]" * 100_000  # under the body cap, deeper than Python's recursion limit
+    err = _err(client.post("/internal/ai/analyze-complexity", headers=AUTH, content=body))
+    assert err["details"] == [{"field": "body", "reason": "must be a JSON document"}]
+
+
+def test_lone_surrogate_in_request_is_422_not_500(client):
+    raw = json.dumps({**ANALYZE_REQUEST, "target_complexity": "O(N"}).replace('"O(N"', '"O(N\\ud800"').encode()
+    err = _err(client.post("/internal/ai/analyze-complexity", headers=AUTH, content=raw))
+    assert err["details"] == [{"field": "body", "reason": "contains invalid Unicode (lone surrogate)"}]

@@ -104,7 +104,9 @@ class GeminiClient:
         self._client = httpx.AsyncClient(
             base_url=base_url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            timeout=httpx.Timeout(None, connect=CONNECT_TIMEOUT_S, pool=CONNECT_TIMEOUT_S),
+            # pool=None: under load, wait for a free connection (bounded by the request deadline)
+            # instead of misreporting a busy local pool as a provider outage.
+            timeout=httpx.Timeout(None, connect=CONNECT_TIMEOUT_S),
             follow_redirects=False,
             trust_env=False,
             transport=transport,

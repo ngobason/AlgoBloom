@@ -194,3 +194,40 @@ def test_oversized_sample_cases_are_502(make_client, mutate):
     mutate(problem)
     err = _bad_output(_generate_with(make_client, json.dumps(problem)))
     assert any(d["field"].startswith("sample_cases") for d in err["details"])
+
+
+def test_deeply_nested_model_output_is_502(make_client):
+    _bad_output(_generate_with(make_client, "[" * 100_000 + "]" * 100_000))
+
+
+def test_model_output_with_lone_surrogate_is_502(make_client):
+    analysis = json.loads(_fixture("analyze_complexity"))
+    text = json.dumps(analysis).replace('"O(N^2)"', '"O(N^2\\udfff)"')
+    r = make_client(llm=FixedLLM(text)).post("/internal/ai/analyze-complexity", headers=AUTH, json=ANALYZE_REQUEST)
+    assert r.status_code == 502
+    assert r.json()["error"]["details"] == [{"field": "body", "reason": "model output contains invalid Unicode"}]
+
+
+def test_generator_without_sys_argv_is_502(make_client):
+    problem = json.loads(_fixture("generate_problem"))
+    problem["generator_code"] = "import random\nprint(5)\nprint(' '.join('1' for _ in range(5)))\n"
+    err = _bad_output(_generate_with(make_client, json.dumps(problem)))
+    assert {"field": "generator_code", "reason": "must read N and seed from sys.argv"} in err["details"]
+
+
+def test_unexpected_exception_is_access_logged_once(make_client, caplog):
+    import logging
+
+    class Boom:
+        model_version = "boom"
+
+        async def complete_json(self, request):
+            raise RuntimeError("secret internal detail")
+
+    caplog.set_level(logging.INFO)
+    r = make_client(llm=Boom()).post("/internal/ai/generate-problem", headers=AUTH,
+                                     json=GENERATE_REQUEST)
+    assert r.status_code == 500 and r.headers["X-Request-ID"] == r.json()["error"]["request_id"]
+    access = [rec for rec in caplog.records if rec.name == "algobloom.ai.access"]
+    assert len(access) == 1 and "-> 500" in access[0].getMessage()
+    assert sum(1 for rec in caplog.records if rec.exc_info) == 1

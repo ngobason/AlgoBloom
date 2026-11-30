@@ -49,10 +49,14 @@ class Agent:
             raise invalid_output([ErrorDetail("model_output", str(exc))]) from None
         try:
             data = json.loads(raw)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             raise invalid_output([ErrorDetail("body", "model output is not valid JSON")]) from None
         if not isinstance(data, dict):
             raise invalid_output([ErrorDetail("body", "model output is not a JSON object")])
+        try:
+            json.dumps(data, ensure_ascii=False).encode("utf-8")
+        except UnicodeEncodeError:  # lone surrogates cannot be returned as UTF-8 JSON
+            raise invalid_output([ErrorDetail("body", "model output contains invalid Unicode")]) from None
         return data
 
     def check(

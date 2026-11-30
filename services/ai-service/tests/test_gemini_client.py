@@ -241,7 +241,7 @@ def test_client_transport_settings():
     c = GeminiClient(KEY, "gemini-3.8-flash")
     inner = c._client
     assert inner.trust_env is False and inner.follow_redirects is False
-    assert inner.timeout.connect == 5.0 and inner.timeout.read is None
+    assert inner.timeout.connect == 5.0 and inner.timeout.read is None and inner.timeout.pool is None
     assert KEY not in repr(c) and KEY not in repr(inner)
 
 

@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Request
+from starlette.requests import ClientDisconnect
 from fastapi.responses import JSONResponse
 
 from app import schemas
@@ -27,23 +28,37 @@ async def _read_capped(request: Request, limit: int) -> bytes:
         raise _too_large(limit)
     chunks: list[bytes] = []
     size = 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > limit:
-            raise _too_large(limit)
-        chunks.append(chunk)
+    try:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > limit:
+                raise _too_large(limit)
+            chunks.append(chunk)
+    except ClientDisconnect:
+        raise AIServiceError(AIErrorCode.VALIDATION_ERROR, "Client disconnected before the body was complete.") from None
     return b"".join(chunks)
+
+
+def encodable(value: Any) -> bool:
+    """False for strings with lone UTF-16 surrogates, which JSON allows but UTF-8 cannot encode."""
+    try:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 async def _validated_body(request: Request, schema_name: str) -> dict[str, Any]:
     raw = await _read_capped(request, request.app.state.settings.max_body_bytes)
     try:
         body = json.loads(raw)
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):  # RecursionError: absurdly deep nesting
         body = None
         details = [ErrorDetail("body", "must be a JSON document")]
     else:
         details = schemas.validate(schema_name, body)
+        if not details and not encodable(body):
+            details = [ErrorDetail("body", "contains invalid Unicode (lone surrogate)")]
     if details:
         raise AIServiceError(AIErrorCode.VALIDATION_ERROR, "Request body failed schema validation.", details)
     return body
