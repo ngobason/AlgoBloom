@@ -36,6 +36,9 @@ class Settings(BaseSettings):
         pattern=r"^[a-z0-9][a-z0-9.\-]{0,39}/[A-Za-z0-9][A-Za-z0-9.\-]{0,63}$",
     )
 
+    # Second model call that rejects analyze hints describing the faster method (rewritten once).
+    hint_review: bool = True
+
     # MAX_RETRIES counts retries after the first call: 3 means up to 4 provider calls.
     max_retries: int = Field(default=3, ge=0, le=10)
     base_backoff_ms: int = Field(default=1000, ge=1)

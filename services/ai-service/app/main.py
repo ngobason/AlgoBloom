@@ -69,7 +69,9 @@ def create_app(
     )
     app.state.settings = settings
     app.state.problem_generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms)
-    app.state.complexity_analyzer = ComplexityAnalyzer(llm, policy, settings.analyze_deadline_ms)
+    app.state.complexity_analyzer = ComplexityAnalyzer(
+        llm, policy, settings.analyze_deadline_ms, review_hints=settings.hint_review
+    )
 
     @app.exception_handler(AIServiceError)
     async def _ai_error(request: Request, exc: AIServiceError) -> JSONResponse:

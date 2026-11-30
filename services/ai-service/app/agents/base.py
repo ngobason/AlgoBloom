@@ -41,8 +41,12 @@ class Agent:
         self.policy = policy
         self.deadline_ms = deadline_ms
 
-    async def ask_json(self, request: LLMRequest) -> dict[str, Any]:
-        deadline = self.policy.clock() + self.deadline_ms / 1000
+    def new_deadline(self) -> float:
+        """Absolute deadline (policy.clock) for one service request, shared by all its calls."""
+        return self.policy.clock() + self.deadline_ms / 1000
+
+    async def ask_json(self, request: LLMRequest, deadline: float | None = None) -> dict[str, Any]:
+        deadline = self.new_deadline() if deadline is None else deadline
         try:
             raw = await call_with_retry(lambda: self.llm.complete_json(request), self.policy, deadline)
         except ModelOutputError as exc:
