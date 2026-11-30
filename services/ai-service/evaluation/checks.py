@@ -1,13 +1,13 @@
 """Run the programs inside one generate-problem response and report what works.
 
 Checks (true/false; a note explains each false):
-- limits_honoured: no tier time limit is above the teacher's time_limit_ms
+- limits_honoured: every tier keeps the teacher's time_limit_ms (the prompt forbids changing it)
 - generator_runs: generator_code exits 0 with non-empty output for every tier's max_n (seeds 1, 2)
-- generator_deterministic: same seed twice gives the same test
+- generator_deterministic: the same seed twice gives the same test (checked on the second tier)
 - reference_compiles: reference_solution_cpp compiles as C++17
 - samples_match: the reference reproduces every sample output
-- reference_runs_all_tiers: the reference exits 0 with output on every generated test, within
-  min(tier limit, teacher's limit), measured on this machine / in the sandbox
+- reference_runs_all_tiers: the reference exits 0 with output on every generated test (seeds 1, 2)
+  within the teacher's time limit, measured on this machine / in the sandbox
 - reference_within_memory: its peak memory stays under the teacher's memory_limit_mb
 
 Flags (heuristics, reported but not failures):
@@ -39,15 +39,16 @@ def _note(notes: dict, key: str, items: list[str]) -> None:
         notes[key] = "; ".join(items)[:300]
 
 
-def check_problem(problem: dict, request: dict | None = None, runner_class=sandbox.LocalRunner) -> dict:
+def check_problem(problem: dict, request: dict | None, runner_class: type) -> dict:
+    """runner_class: sandbox.DockerRunner for model output; sandbox.LocalRunner only for our fixture."""
     result: dict = {name: False for name in CHECKS} | {name: None for name in FLAGS}
     notes: dict[str, str] = {}
     tiers = sorted(problem["subtask_tiers"], key=lambda t: t["tier"])
     requested_ms = request["time_limit_ms"] if request else programs.MAX_TIME_LIMIT_MS
     memory_kb = request["memory_limit_mb"] * 1024 if request else None
 
-    over = [f"tier {t['tier']}: {t['time_limit_ms']} ms > {requested_ms} ms" for t in tiers
-            if t["time_limit_ms"] > requested_ms]
+    over = [f"tier {t['tier']}: {t['time_limit_ms']} ms instead of {requested_ms} ms" for t in tiers
+            if request and t["time_limit_ms"] != requested_ms or not request and t["time_limit_ms"] > requested_ms]
     result["limits_honoured"] = not over
     _note(notes, "limits_honoured", over)
 
@@ -96,7 +97,7 @@ def check_problem(problem: dict, request: dict | None = None, runner_class=sandb
 
         slow, heavy, answers = [], [], {}
         for tier in tiers:
-            limit = min(tier["time_limit_ms"], requested_ms)
+            limit = requested_ms if request else min(tier["time_limit_ms"], requested_ms)
             for seed in SEEDS:
                 test = tests.get((tier["tier"], seed))
                 if test is None:

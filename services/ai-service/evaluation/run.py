@@ -6,7 +6,7 @@ Usage (from services/ai-service):
     uv run python -m evaluation.run --score-review evaluation/results/<run>
 
 The agents are the same objects the HTTP routes use (prompt, retry, schema check, hint guard),
-so a 502 here is a 502 a student would get. Model-written programs run only in the sandbox
+so this path (prompt, retry, schema check, guard) is the one the routes use. Model-written programs run only in the sandbox
 (one container per program, see sandbox.py); --exec local is allowed only with the mock, whose
 programs are our own fixture. Results are written as they come in, so a crash or Ctrl-C keeps
 what was already paid for.
@@ -50,8 +50,9 @@ def git_state() -> str:
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                                 cwd=HERE, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)results"],
-                               capture_output=True, text=True, cwd=HERE, check=True).stdout.strip()
+        # The whole service (prompts, agents) shapes the answers, not just evaluation/.
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)evaluation/results"],
+                               capture_output=True, text=True, cwd=HERE.parent, check=True).stdout.strip()
         return commit + ("-dirty" if dirty else "")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
@@ -207,10 +208,11 @@ def render_markdown(conditions: dict, analyze: dict | None, runs: dict | None, g
             lines += ["", f"Paired with the verdict rule on the same cases: model right where the rule is wrong "
                           f"{m['only_model_right']}, the reverse {m['only_baseline_right']}, exact McNemar p = "
                           f"{m['p_value']}. Cases where the rule is wrong: {', '.join(analyze['rule_wrong_cases'])}."]
-        if runs and runs["runs"] > 1:
-            lines += ["", f"Across {runs['runs']} runs: accuracy {runs['accuracy_pct_per_run']} % (mean "
-                          f"{runs['mean_pct']}%); cases whose result changed: "
-                          f"{', '.join(runs['cases_changing_between_runs']) or 'none'}."]
+        if runs and (runs["runs"] > 1 or runs["incomplete_runs"]):
+            lines += ["", f"Across {runs['runs']} complete runs of {runs['cases_per_run']} cases: accuracy "
+                          f"{runs['accuracy_pct_per_run']} % (mean {runs['mean_pct']}%); cases whose result changed: "
+                          f"{', '.join(runs['cases_changing_between_runs']) or 'none'}. Tables above use run 1."
+                          + (f" Incomplete runs left out: {runs['incomplete_runs']}." if runs["incomplete_runs"] else "")]
         lines += ["", "| Metric | Value |", "|---|---|"]
         lines += [f"| Outcome {k} | {v} |" for k, v in analyze["outcomes"].items()]
         lines += [f"| Hints with leak flags (slower-than-target cases that passed the guard; lower bound) | "
@@ -309,6 +311,9 @@ async def main_async(args: argparse.Namespace) -> int:
         conditions["aborted"] = str(exc)
     except (KeyboardInterrupt, asyncio.CancelledError):
         conditions["aborted"] = "interrupted"
+    except BaseException as exc:
+        conditions["aborted"] = f"crashed: {type(exc).__name__}"
+        raise
     finally:
         if hasattr(llm, "aclose"):
             await llm.aclose()

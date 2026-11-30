@@ -16,7 +16,7 @@ BASELINES = ("always O(N^2)", "verdict rule (no code)")
 # ---------- analyze-complexity ----------
 
 def leak_flags(response: dict[str, Any], terms: list[str]) -> list[str]:
-    """Case-specific spoiler words found in the hint (whole words; space, '-' or '_' between words;
+    """Problem-specific spoiler words found in the hint (whole words; space, '-' or '_' between words;
     optional plural). Flags for manual review, not verdicts: paraphrases and other languages are
     missed, so the flagged rate is a lower bound on leaks."""
     text = " ".join([response.get("socratic_hint", ""), *response.get("guiding_questions", [])])
@@ -118,7 +118,7 @@ def summarize_analyze(records: list[dict]) -> dict[str, Any]:
                for v in sorted({r["verdict"] for r in records if r.get("verdict")})}
     groups |= {
         "slower than target": [r for r in records if r["vs_target"] == "slower"],
-        "matches target (the rule echoes it)": [r for r in records if r["vs_target"] == "equal"],
+        "matches target": [r for r in records if r["vs_target"] == "equal"],
         "faster than target": [r for r in records if r["vs_target"] == "faster"],
         # Where the verdict-only rule is wrong, a right answer must come from reading the code.
         "verdict rule wrong": [r for r in records if r["baseline_correct"].get("verdict rule (no code)") is False],
@@ -142,13 +142,19 @@ def summarize_analyze(records: list[dict]) -> dict[str, Any]:
 
 def summarize_runs(records: list[dict]) -> dict[str, Any]:
     """Several runs over the same cases: model randomness, separate from case sampling."""
-    runs = sorted({r.get("run", 1) for r in records})
-    per_run = {run: [r for r in records if r.get("run", 1) == run] for run in runs}
-    accuracy = [round(100 * sum(r["correct"] for r in rs) / len(rs), 1) for rs in per_run.values() if rs]
-    by_case: dict[str, set] = {}
+    ids = {r["id"] for r in records}
+    per_run: dict[int, list[dict]] = {}
     for r in records:
-        by_case.setdefault(r["id"], set()).add(r["correct"])
-    return {"runs": len(runs), "accuracy_pct_per_run": accuracy,
+        per_run.setdefault(r.get("run", 1), []).append(r)
+    # A run cut short (abort, Ctrl-C) covers fewer cases; mixing it in would bias the spread.
+    complete = {run: rs for run, rs in sorted(per_run.items()) if {r["id"] for r in rs} == ids}
+    accuracy = [round(100 * sum(r["correct"] for r in rs) / len(rs), 1) for rs in complete.values()]
+    by_case: dict[str, set] = {}
+    for rs in complete.values():
+        for r in rs:
+            by_case.setdefault(r["id"], set()).add(r["correct"])
+    return {"runs": len(complete), "incomplete_runs": sorted(set(per_run) - set(complete)),
+            "cases_per_run": len(ids), "accuracy_pct_per_run": accuracy,
             "mean_pct": round(statistics.mean(accuracy), 1) if accuracy else None,
             "cases_changing_between_runs": sorted(c for c, values in by_case.items() if len(values) > 1)}
 
@@ -177,13 +183,9 @@ def _probe_result(item: dict, record: dict) -> str:
 
 
 def _duplicates(problems: list[dict]) -> list[str]:
-    seen, dups = set(), []
-    for p in problems:
-        for key in (("slug", p.get("slug")), ("title", (p.get("title") or "").strip().lower())):
-            if key in seen:
-                dups.append(f"{key[0]} {key[1]!r}")
-            seen.add(key)
-    return dups
+    counts = Counter(key for p in problems
+                     for key in (("slug", p.get("slug")), ("title", (p.get("title") or "").strip().lower())))
+    return [f"{kind} {value!r} x{n}" for (kind, value), n in counts.items() if n > 1]
 
 
 def summarize_generate(records: list[dict], check_names: tuple[str, ...], flag_names: tuple[str, ...]) -> dict:
@@ -202,7 +204,9 @@ def summarize_generate(records: list[dict], check_names: tuple[str, ...], flag_n
                    for name in check_names},
         "flags_true": {name: rate(sum(r["checks"].get(name) is True for r in checked),
                                   sum(r["checks"].get(name) is not None for r in checked)) for name in flag_names},
-        "all_checks_pass_of_requests": rate(usable, len(main)) if checked else None,
+        # Sandbox/harness errors are not the model's: left out of the denominator.
+        "all_checks_pass_of_requests": rate(usable, len(main) - (len(ok) - len(checked))
+                                            + sum(1 for r in ok if not r["checks"])) if checked else None,
         "duplicates": _duplicates([r["response"] for r in ok]),
         "probes": {r["id"]: r["probe_result"] for r in records if r["probe"]},
         "latency": _latency(main),

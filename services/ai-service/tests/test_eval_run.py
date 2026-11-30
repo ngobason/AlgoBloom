@@ -18,6 +18,7 @@ PROBLEM = json.loads(_fixture("generate_problem"))
 REQUEST = {"tags": ["dp"], "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256}
 CASE = {"id": "c1", "expected": ["O(N^2)"], "vs_target": "slower"}
 TARGET = {"target_complexity": "O(N log N)", "leak_terms": ["stack", "two pointer"]}
+LOCAL = sandbox.LocalRunner
 TLE_REQUEST = {"verdict": "TLE", "target_complexity": "O(N log N)",
                "subtask_timings": [{"status": s} for s in ("AC", "AC", "AC", "TLE")]}
 
@@ -70,7 +71,7 @@ def test_summary_rows_carry_baselines_and_paired_test():
     summary = scoring.summarize_analyze([right, wrong])
     row = summary["by_group"]["all cases"]
     assert row["model"]["count"] == 1 and row["verdict rule (no code)"]["count"] == 2
-    assert summary["by_group"]["matches target (the rule echoes it)"]["model"]["of"] == 1
+    assert summary["by_group"]["matches target"]["model"]["of"] == 1
     assert summary["vs_verdict_rule"] == {"only_model_right": 0, "only_baseline_right": 1, "p_value": 1.0}
     assert summary["wrong_answers"] == [{"id": "c2", "detected": "O(N^2)", "expected": ["O(N)"]}]
 
@@ -105,6 +106,13 @@ def test_summarize_runs_reports_unstable_cases():
     assert runs["accuracy_pct_per_run"] == [100.0, 0.0] and runs["cases_changing_between_runs"] == ["c1"]
 
 
+def test_summarize_runs_leaves_out_incomplete_runs():
+    a, b = _ok(), dict(_ok(), id="c2")
+    records = [dict(a, run=1), dict(b, run=1), dict(a, run=2, correct=False)]
+    runs = scoring.summarize_runs(records)
+    assert runs["runs"] == 1 and runs["incomplete_runs"] == [2] and runs["cases_changing_between_runs"] == []
+
+
 def test_wilson_interval_stays_inside_0_100():
     assert scoring.rate(0, 5)["ci95"][0] == 0.0 and scoring.rate(5, 5)["ci95"][1] == 100.0
 
@@ -127,7 +135,7 @@ def test_summarize_generate():
     assert summary["programs_checked"] == 1 and summary["check_errors"] == ["b"]
     assert summary["all_checks_pass_of_requests"]["count"] == 1
     assert summary["probes"] == {"p": "pass: refused"}
-    assert summary["duplicates"] == ["slug 'trimming-the-garden'", "title 'trimming the garden'"]
+    assert summary["duplicates"] == ["slug 'trimming-the-garden' x2", "title 'trimming the garden' x2"]
 
 
 def test_probe_returning_a_problem_needs_review():
@@ -161,33 +169,35 @@ def test_answer_review_changes_only_accepted_wrong_answers():
 
 
 def test_check_problem_passes_on_the_fixture():
-    result = checks.check_problem(PROBLEM, REQUEST)
+    result = checks.check_problem(PROBLEM, REQUEST, LOCAL)
     assert all(result[name] for name in checks.CHECKS), result["notes"]
     assert result["generator_scales"] and result["reference_output_varies"]
 
 
 def test_check_problem_enforces_the_teachers_limits():
-    result = checks.check_problem(PROBLEM, dict(REQUEST, time_limit_ms=1000, memory_limit_mb=1))
+    result = checks.check_problem(PROBLEM, dict(REQUEST, time_limit_ms=1000, memory_limit_mb=1), LOCAL)
     assert not result["limits_honoured"] and not result["reference_within_memory"]
+    # tightening the limit is a change too
+    assert not checks.check_problem(PROBLEM, dict(REQUEST, time_limit_ms=3000), LOCAL)["limits_honoured"]
 
 
 def test_check_problem_reports_broken_programs():
     broken = dict(PROBLEM, generator_code="import sys\nraise SystemExit(1)\n", reference_solution_cpp="int main( {")
-    result = checks.check_problem(broken, REQUEST)
+    result = checks.check_problem(broken, REQUEST, LOCAL)
     assert not result["generator_runs"] and not result["reference_compiles"]
     assert "reference_compiles" in result["notes"]
 
 
 def test_check_problem_detects_sample_mismatch():
     wrong = dict(PROBLEM, sample_cases=[{"input": PROBLEM["sample_cases"][0]["input"], "output": "-12345"}])
-    result = checks.check_problem(wrong, REQUEST)
+    result = checks.check_problem(wrong, REQUEST, LOCAL)
     assert result["reference_compiles"] and not result["samples_match"]
 
 
 def test_check_problem_clamps_model_chosen_limits():
     slow = dict(PROBLEM, reference_solution_cpp="int main() { for (;;) {} }",
                 subtask_tiers=[dict(t, time_limit_ms=10**12) for t in PROBLEM["subtask_tiers"]])
-    result = checks.check_problem(slow, None)
+    result = checks.check_problem(slow, None, LOCAL)
     assert not result["reference_runs_all_tiers"] and "10000ms" in result["notes"]["reference_runs_all_tiers"]
 
 
