@@ -379,17 +379,18 @@ components:
               value:
                 error:
                   code: UNSATISFIABLE_REQUEST
-                  message: Tags flows, geometry, strings and dp cannot be combined at difficulty 800.
+                  message: The requested combination cannot be honoured without changing it.
                   details:
                     - field: tags
-                      reason: combination exceeds the requested difficulty
+                      reason: Flows, geometry, strings and dp together cannot fit a difficulty-800 problem.
                   request_id: req-9a8b7c6d-2004
                   retryable: false
     InvalidModelOutput:
       description: |
         Model output was not valid JSON, failed the response schema, or broke a business rule; or the
         provider blocked the prompt, stopped early (MAX_TOKENS, SAFETY, ...) or returned an empty answer
-        (detail field `model_output`, e.g. `prompt blocked by provider (SAFETY)`).
+        (detail field `model_output`, e.g. `prompt blocked by provider (SAFETY)`); or, for analyze, the
+        hint or a guiding question contains code or names a solution technique.
       content:
         application/json:
           schema:

@@ -19,7 +19,7 @@ from referencing.jsonschema import DRAFT202012
 from app.errors import _ERROR_TABLE, AIErrorCode
 from app.llm_client import ProviderError
 from app.llm_client.mock import MockLLMClient, _fixture
-from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST
+from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC_PATH = ROOT / "openapi.yaml"
@@ -132,16 +132,6 @@ class _Raises:
         raise self.exc
 
 
-class _Returns:
-    model_version = "contract-test"
-
-    def __init__(self, text: str):
-        self.text = text
-
-    async def complete_json(self, request):
-        return self.text
-
-
 def test_health_matches_spec(client):
     _assert_matches_spec("/health", client.get("/health"))
 
@@ -162,7 +152,7 @@ def test_4xx_match_spec(make_client, path):
 @pytest.mark.parametrize(
     ("llm", "status"),
     [
-        (_Returns("not json"), 502),
+        (FixedLLM("not json"), 502),
         (_Raises(ProviderError(429, "rl", retry_after_s=1)), 503),
         (_Raises(TimeoutError()), 504),
         (_Raises(RuntimeError("boom")), 500),
@@ -173,6 +163,15 @@ def test_5xx_match_spec(make_client, policy, llm, status, path, body):
     r = make_client(llm=llm, policy=policy).post(path, headers=AUTH, json=body)
     assert r.status_code == status
     _assert_matches_spec(path, r)
+
+
+def test_unsatisfiable_422_matches_spec(make_client):
+    refusal = json.dumps({"unsatisfiable": {"field": "tags", "reason": "These tags cannot be combined at 800."}})
+    r = make_client(llm=FixedLLM(refusal)).post(GENERATE, headers=AUTH, json=GENERATE_REQUEST)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "UNSATISFIABLE_REQUEST"
+    _assert_matches_spec(GENERATE, r)
+    example = SPEC["components"]["responses"]["GenerateUnprocessable"]["content"]["application/json"]["examples"]
+    assert r.json()["error"]["message"] == example["unsatisfiable"]["value"]["error"]["message"]
 
 
 def test_mock_fixtures_are_the_spec_examples():
