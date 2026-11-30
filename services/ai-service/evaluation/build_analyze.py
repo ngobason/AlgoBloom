@@ -99,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     if unknown := sorted(set(args.only) - known):
         parser.error(f"unknown case ids: {', '.join(unknown)}")
     cases = [c for c in CASES if not args.only or c["id"] in args.only]
+    commit = git_describe()  # before any request file is rewritten
     if args.exec == "docker":
         result = _measure_in_docker([c["id"] for c in cases] if args.only else [], args.repeats)
     else:
@@ -132,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
         flag = f"  unstable tiers {measured['unstable_tiers']}" if measured["unstable_tiers"] else ""
         print(f"{case['id']:<26} {body['verdict']:<4} "
               + " | ".join(f"{t['status']} {t['time_ms']}ms" for t in body["subtask_timings"]) + flag, flush=True)
-    info["commit"] = git_describe()
+    info["commit"] = commit
     info["cases"] = dict(sorted(info["cases"].items()))
     info_path.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     return 0
