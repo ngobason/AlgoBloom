@@ -33,7 +33,7 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 - Gemini key chỉ nằm trong header `x-goog-api-key`, không bao giờ trong URL; client bỏ proxy/.netrc từ môi trường, không theo redirect, `GEMINI_BASE_URL` bắt buộc https (http chỉ cho localhost); `GEMINI_MODEL` chỉ nhận ký tự của model ID vì nó nằm trong đường dẫn. Tài liệu Gemini ghi header này cho Interactions API; với generateContent cần xác nhận bằng một lần gọi live. Bằng chứng: `tests/test_gemini_client.py::test_request_shape_key_in_header_not_url`, `test_client_transport_settings`, `tests/test_config.py::test_base_url_must_be_https`, `test_model_id_is_restricted`.
 - Lỗi từ provider trả cho Gateway chỉ có status; thông điệp provider chỉ vào log (cắt 200 ký tự). Lý do bị chặn/dừng sớm chỉ nhận tên enum (`[A-Z_]`), còn lại thành `OTHER`.
 - Docker image chạy user không phải root (uid 10001); `.env` bị loại khỏi image và Git.
-- **Chưa kiểm chứng:** điều khoản dữ liệu của Gemini Free Tier với code học sinh. Trước khi demo bằng code thật phải đọc và ghi kết luận (checklist #12).
+- **Điều khoản dữ liệu Gemini (đọc ngày 30/11/2026, bản hiệu lực 23/03/2026):** với Free Tier, Google *"uses the content you submit to the Services and any generated responses to provide, improve, and develop Google products and services and machine learning technologies"*, người đánh giá có thể đọc input/output, và điều khoản yêu cầu *"Do not submit sensitive, confidential, or personal information to the Unpaid Services"*. Bản trả phí không dùng nội dung để cải thiện sản phẩm. Người dùng API phải từ 18 tuổi. Kết luận: **không gửi code thật của học sinh qua Free Tier**; dùng bản trả phí, hoặc chỉ demo bằng bài mẫu do nhóm tự viết; tài khoản API do nhóm (người trưởng thành) quản lý, học sinh không tự gọi API.
 
 ## 5. Prompt injection và nội dung do model sinh ra
 
@@ -53,7 +53,7 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 
 | # | Rủi ro | Mức | Trạng thái / khuyến nghị | Ai |
 |---|---|---|---|---|
-| S1 | Code học sinh gửi sang Google có thể bị dùng huấn luyện | Trung bình | Đọc điều khoản Free Tier; ghi rõ trong báo cáo; cân nhắc bản trả phí cho demo thật | Long |
+| S1 | Code học sinh gửi sang Google bị dùng để cải thiện sản phẩm (Free Tier, đã xác nhận trong điều khoản) | Cao nếu dùng dữ liệu thật | Free Tier chỉ dùng với bài mẫu do nhóm viết; bản trả phí cho dữ liệu thật; ghi rõ trong báo cáo cuối kỳ | Long |
 | S2 | Prompt injection làm lộ lời giải | Trung bình | Đã có rào và bộ lọc; còn thiếu thử với model thật | Long |
 | S3 | Key nội bộ lộ → gọi AI tốn quota | Trung bình | Không publish cổng 8001; đổi key định kỳ (runbook); Gateway giữ key trong secret | Long, Nam |
 | S7 | Kiểm thử truy cập chéo người dùng | — | Không áp dụng ở AI service (không có dữ liệu người dùng). Kiểm thử 401/403 và truy cập chéo thuộc test của Gateway (#5, #7); phía AI chỉ có test thiếu/sai key nội bộ | Khánh |
