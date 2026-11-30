@@ -61,3 +61,31 @@ def test_empty_source_code_rejected(client):
     err = _err(client.post("/internal/ai/analyze-complexity", headers=AUTH,
                            json={**ANALYZE_REQUEST, "source_code": ""}))
     assert err["details"][0]["field"] == "source_code"
+
+
+@pytest.mark.parametrize(
+    ("patch", "field"),
+    [
+        ({"source_code": "x" * 65537}, "source_code"),
+        ({"problem_title": "t" * 201}, "problem_title"),
+        ({"target_complexity": "O(" + "N" * 70 + ")"}, "target_complexity"),
+        ({"subtask_timings": ANALYZE_REQUEST["subtask_timings"] * 2}, "subtask_timings"),
+    ],
+)
+def test_analyze_size_limits(client, patch, field):
+    err = _err(client.post("/internal/ai/analyze-complexity", headers=AUTH, json={**ANALYZE_REQUEST, **patch}))
+    assert field in [d["field"] for d in err["details"]]
+
+
+def test_source_code_at_limit_is_accepted(client):
+    r = client.post("/internal/ai/analyze-complexity", headers=AUTH,
+                    json={**ANALYZE_REQUEST, "source_code": "x" * 65536})
+    assert r.status_code == 200
+
+
+def test_generate_tag_length_limits(client):
+    req = {**GENERATE_REQUEST, "tags": ["t" * 65],
+           "student_weakness_context": {"weak_tags": ["dp"] * 21}}
+    err = _err(client.post("/internal/ai/generate-problem", headers=AUTH, json=req))
+    fields = {d["field"] for d in err["details"]}
+    assert "tags[0]" in fields and "student_weakness_context.weak_tags" in fields
