@@ -24,6 +24,7 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 - Đề sinh ra chỉ được kiểm tra hình thức ở AI service; đúng hay sai phụ thuộc bước kiểm chứng ở Judge (của Nam). Nếu lời giải mẫu sai, generator và reference có thể "tự khớp" với nhau (rủi ro R1 trong `t12/01-thiet-ke-ai.md`).
 - Số đo hiệu năng chỉ có với mock, client chạy cùng máy.
 - Commit `fe7bd70` (commit kế hoạch T13, đã push) ghi email cá nhân thay vì email noreply của GitHub; các commit khác dùng noreply.
+- Không được gửi code thật của học sinh qua Gemini Free Tier (điều khoản cho phép Google dùng nội dung đó); demo live phải dùng bài mẫu hoặc bản trả phí.
 
 ## 3. Đóng góp
 
@@ -36,7 +37,7 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 | Issue #11 (khung service), #12 (Gemini) | Đang làm; #11 đủ DoD trên nhánh, chờ review |
 | Nhánh `docs/w12-long-polish` | Đã push, chưa mở PR |
 | Nhánh `feat/w13-long-ai-service` | Đã push (cập nhật PR #24) |
-| Nhánh `feat/w14-long-ai-quality` | Chưa push |
+| Nhánh `feat/w14-long-ai-quality` | Chưa push. PR #25 (draft) hiện trỏ nhánh kế hoạch `feat/w14-long-ai-integration`; cần chọn: cập nhật PR #25 hay mở PR mới cho nhánh này |
 
 ### Review và phối hợp với thành viên khác
 
@@ -46,10 +47,11 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 
 ### Commit
 
-Từ `main` đến đầu nhánh `feat/w14-long-ai-quality`: 54 commit nhỏ, tất cả đứng tên LongSei. Xem bằng `git log --oneline main..feat/w14-long-ai-quality`.
+Từ `main` đến đầu nhánh `feat/w14-long-ai-quality`: 59 commit nhỏ, tất cả đứng tên LongSei. Xem bằng `git log --oneline main..feat/w14-long-ai-quality`.
 
 ## 4. Bài học
 
 - Chạy thử thật (Docker, script của bạn cùng nhóm) tìm ra lỗi mà test đơn vị không thấy: quyền file trên ổ ExFAT, secret trong thông báo lỗi cấu hình, worker khởi động lại vô hạn.
+- Review độc lập nhiều vòng (tính đúng đắn, bảo mật, test và tài liệu) vẫn tìm ra lỗi ở vòng cuối: JSON lồng quá sâu, Unicode lỗi.
 - Đo hiệu năng phải lặp lại và xen kẽ: một thay đổi tưởng là cải tiến (cache schema) không tạo khác biệt đo được.
 - Output của LLM phải được coi là dữ liệu không tin cậy: validate bằng schema, lọc, và giới hạn độ dài trước khi chuyển cho hệ thống khác.
