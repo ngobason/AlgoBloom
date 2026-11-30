@@ -5,7 +5,8 @@ Owner: **Long** (AI Pedagogical Service)
 ## Architectural Role
 - **Internal-Only Service:** Not exposed to the public internet or Frontend SPA. Only `services/gateway` calls this service over the internal Docker network.
 - **Authentication:** Every `/internal/ai/*` request MUST include `X-Internal-API-Key: <INTERNAL_API_KEY>`. Missing or invalid keys MUST return `401 Unauthorized` without calling the model provider. `GET /health` is an unauthenticated liveness probe that exposes no configuration or secrets, so Docker healthchecks do not need the key.
-- **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, listed as stable in the Gemini docs on 2026-11-30; no live call made yet). With `MOCK_AI=false` the service calls Gemini `generateContent` over REST with `responseJsonSchema` structured output; the key travels only in the `x-goog-api-key` header.
+- **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, listed as stable in the Gemini docs on 2026-11-30). With `MOCK_AI=false` the service calls Gemini `generateContent` over REST with `responseJsonSchema` structured output; the key travels only in the `x-goog-api-key` header. First live calls on 2026-11-30: the key and structured output work (`gemini-2.5-flash`, `gemini-3.5-flash-lite`); `gemini-3.8-flash` answered `503` (overloaded) on the Free Tier.
+- **Second provider:** `LLM_PROVIDER=openrouter` with `OPENROUTER_API_KEY` sends the same prompts and schema to `OPENROUTER_MODEL` (default `google/gemini-3.8-flash`) through OpenRouter's paid route (`app/llm_client/openrouter.py`): Bearer key header, `response_format: json_schema`, and only upstreams that honour the schema and do not store prompts (`provider.require_parameters`, `data_collection: deny`).
 - **Resilience:**
   - Exponential backoff with jitter on upstream `429`, transient `5xx` and connection errors.
   - Deterministic `MOCK_AI=true` mode returning valid, realistic fixtures for local development and CI without consuming Gemini quota.
@@ -47,7 +48,7 @@ All errors use the same envelope as the public Gateway `ErrorResponse`, plus `re
 | `UPSTREAM_RATE_LIMITED` | 503 + `Retry-After` | Provider 429 persisted after retries | Analyze → public `429 RATE_LIMITED` with `retry_after_seconds`; generate job `FAILED` |
 | `UPSTREAM_UNAVAILABLE` | 503 + `Retry-After` | Provider 503 persisted after retries | Same as above |
 | `UPSTREAM_TIMEOUT` | 504 | Request deadline reached | Analyze → public `500`; generate job `FAILED` |
-| `INTERNAL_ERROR` | 500 | Unexpected error, or the provider rejected the request (400/401/403/404: bad key, bad model ID, bad request) | Public `500 INTERNAL_ERROR`; alert, since it usually means misconfiguration |
+| `INTERNAL_ERROR` | 500 | Unexpected error, or the provider rejected the request (400/401/402/403/404: bad key, bad model ID, no credits, bad request) | Public `500 INTERNAL_ERROR`; alert, since it usually means misconfiguration |
 
 Gateway should map any code it does not recognise by HTTP status (4xx/5xx → public `500 INTERNAL_ERROR`), so adding an AI error code is not a breaking change. The public `ErrorBody.code` enum has no 502/503/504 equivalents; adding a public `SERVICE_UNAVAILABLE` is a contract change for Gateway to decide.
 
@@ -64,9 +65,9 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 465 tests, offline (incl. contract tests vs openapi.yaml; one sandbox test needs Docker)
+uv run pytest -q                          # 505 tests, offline (incl. contract tests vs openapi.yaml; one sandbox test needs Docker)
 uv run pytest -q --cov                    # + line/branch coverage of app/
-cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY + MOCK_AI=false for live)
+cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY or LLM_PROVIDER=openrouter + OPENROUTER_API_KEY, with MOCK_AI=false, for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
 
 docker build -t algobloom-ai-service .
