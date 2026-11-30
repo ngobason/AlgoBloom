@@ -9,6 +9,10 @@ Usage (from services/ai-service):
 
 Mock numbers measure the service itself (parsing, validation, middleware); they say nothing about
 Gemini latency or quota. Run live-provider tests separately and label them as such.
+
+Closed loop means latency and throughput are coupled (mean latency = concurrency / throughput) and
+a slow server receives less load; compare configurations at the same concurrency, repeat runs and
+report the median.
 """
 
 import argparse
@@ -50,7 +54,7 @@ def git_commit() -> str:
         return "unknown"
 
 
-async def worker(client, method, path, body, headers, stop_at, record_from, samples, statuses):
+async def worker(client, method, path, body, headers, stop_at, record_from, samples, statuses, last_end):
     while (now := time.perf_counter()) < stop_at:
         started = now
         try:
@@ -58,10 +62,12 @@ async def worker(client, method, path, body, headers, stop_at, record_from, samp
             code = r.status_code
         except httpx.HTTPError as exc:
             code = type(exc).__name__
-        elapsed_ms = (time.perf_counter() - started) * 1000
+        ended = time.perf_counter()
         if started >= record_from:  # drop warm-up requests
-            samples.append(elapsed_ms)
             statuses[code] += 1
+            if isinstance(code, int) and 200 <= code < 300:  # latency of successful requests only
+                samples.append((ended - started) * 1000)
+            last_end[0] = max(last_end[0], ended)
 
 
 async def run(args) -> dict:
@@ -76,38 +82,45 @@ async def run(args) -> dict:
         headers["X-Internal-API-Key"] = key
 
     limits = httpx.Limits(max_connections=args.concurrency, max_keepalive_connections=args.concurrency)
+    started_utc = datetime.now(UTC).isoformat(timespec="seconds")
     async with httpx.AsyncClient(base_url=args.base_url, limits=limits, timeout=args.timeout) as client:
         health = (await client.get("/health")).json()
         samples: list[float] = []
         statuses: Counter = Counter()
+        last_end = [0.0]
         start = time.perf_counter()
         record_from = start + args.warmup
         stop_at = record_from + args.duration
-        await asyncio.gather(*(worker(client, method, path, body, headers, stop_at, record_from, samples, statuses)
-                               for _ in range(args.concurrency)))
+        await asyncio.gather(*(worker(client, method, path, body, headers, stop_at, record_from, samples, statuses,
+                                      last_end) for _ in range(args.concurrency)))
+    measured_s = max(last_end[0] - record_from, 1e-9)
 
     ms = sorted(samples)
     ok = sum(n for code, n in statuses.items() if isinstance(code, int) and 200 <= code < 300)
     total = sum(statuses.values())
     return {
         "conditions": {
-            "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "started_utc": started_utc,
             "commit": git_commit(),
             "base_url": args.base_url,
             "endpoint": f"{method} {path}",
             "mock_ai": health.get("mock_ai"),
             "concurrency": args.concurrency,
+            "server_workers": args.server_workers,
+            "server_cpus": args.server_cpus,
             "warmup_s": args.warmup,
             "duration_s": args.duration,
+            "measured_s": round(measured_s, 2),
             "request_bytes": len(body) if body else 0,
             "client_host": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
             "note": args.note,
         },
         "results": {
             "requests": total,
-            "throughput_rps": round(total / args.duration, 1),
+            "throughput_rps": round(total / measured_s, 1),
+            "successful": ok,
             "error_rate": round(1 - ok / total, 4) if total else None,
-            "latency_ms": {
+            "latency_ms": {  # successful requests only
                 "p50": round(percentile(ms, 0.50), 2),
                 "p95": round(percentile(ms, 0.95), 2),
                 "p99": round(percentile(ms, 0.99), 2),
@@ -127,6 +140,8 @@ def main() -> None:
     p.add_argument("-d", "--duration", type=float, default=30, help="measured seconds")
     p.add_argument("--warmup", type=float, default=5, help="seconds discarded before measuring")
     p.add_argument("--timeout", type=float, default=60)
+    p.add_argument("--server-workers", type=int, help="uvicorn workers of the server under test (recorded)")
+    p.add_argument("--server-cpus", type=float, help="CPU limit of the server under test (recorded)")
     p.add_argument("--note", default="", help="free text, e.g. 'docker, MOCK_AI=true, laptop on battery'")
     p.add_argument("--out", type=Path, help="also write the JSON result here")
     args = p.parse_args()
