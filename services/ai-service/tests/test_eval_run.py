@@ -243,6 +243,7 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["conditions"]["model_version"] == "mock-fixture-v1"
     assert summary["conditions"]["provider"] == "mock"
+    assert summary["conditions"]["deadline_ms"] == "analyze 25000, generate 90000"
     assert summary["analyze"]["by_group"]["all cases"]["model"]["count"] == 1  # mock always answers O(N^2)
     assert summary["analyze_runs"]["runs"] == 2
     report = (out / "summary.md").read_text(encoding="utf-8")

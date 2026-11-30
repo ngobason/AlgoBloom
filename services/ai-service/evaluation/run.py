@@ -290,6 +290,7 @@ async def main_async(args: argparse.Namespace) -> int:
         "started_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": git_state(),
         "max_retries": settings.max_retries,
+        "deadline_ms": f"analyze {settings.analyze_deadline_ms}, generate {settings.generate_deadline_ms}",
         "delay_between_calls_s": delay,
         "analyze_repeats": args.repeats,
         "program_checks": mode,
