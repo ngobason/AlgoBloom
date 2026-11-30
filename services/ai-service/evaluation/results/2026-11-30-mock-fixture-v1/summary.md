@@ -8,15 +8,15 @@
 | thinking_level | provider default |
 | temperature | provider default |
 | max_output_tokens | None |
-| started_utc | 2026-11-30T14:08:11+00:00 |
-| commit | c7dc45c-dirty |
+| started_utc | 2026-11-30T14:26:02+00:00 |
+| commit | c15f58a |
 | max_retries | 3 |
 | delay_between_calls_s | 0.0 |
 | analyze_repeats | 1 |
 | program_checks | local |
 | analyze_timings | docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da) |
 | python | 3.12.14 |
-| finished_utc | 2026-11-30T14:08:25+00:00 |
+| finished_utc | 2026-11-30T14:26:15+00:00 |
 
 > Mock client: every answer is the same fixture. These numbers check the pipeline and give
 > the constant-answer baseline; they are not evidence of model quality.
@@ -31,7 +31,7 @@
 | verdict AC | 0/12 (0.0%, 0.0–24.3%) | 0/12 (0.0%, 0.0–24.3%) | 8/12 (66.7%, 39.1–86.2%) |
 | verdict TLE | 10/15 (66.7%, 41.7–84.8%) | 10/15 (66.7%, 41.7–84.8%) | 12/15 (80.0%, 54.8–93.0%) |
 | slower than target | 10/17 (58.8%, 36.0–78.4%) | 10/17 (58.8%, 36.0–78.4%) | 12/17 (70.6%, 46.9–86.7%) |
-| matches target (the rule echoes it) | 0/9 (0.0%, 0.0–29.9%) | 0/9 (0.0%, 0.0–29.9%) | 8/9 (88.9%, 56.5–98.0%) |
+| matches target | 0/9 (0.0%, 0.0–29.9%) | 0/9 (0.0%, 0.0–29.9%) | 8/9 (88.9%, 56.5–98.0%) |
 | faster than target | 0/1 (0.0%, 0.0–79.3%) | 0/1 (0.0%, 0.0–79.3%) | 0/1 (0.0%, 0.0–79.3%) |
 | verdict rule wrong | 1/7 (14.3%, 2.6–51.3%) | 1/7 (14.3%, 2.6–51.3%) | 0/7 (0.0%, 0.0–35.4%) |
 
@@ -82,8 +82,8 @@ Answers marked wrong (the matcher normalises notation only; accept true ones in 
 | Flag generator_scales true (heuristic) | 10/10 (100.0%, 72.2–100.0%) |
 | Flag reference_output_varies true (heuristic) | 10/10 (100.0%, 72.2–100.0%) |
 | All checks pass (of requests) | 5/10 (50.0%, 23.7–76.3%) |
-| Duplicate problems | slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden', slug 'trimming-the-garden', title 'trimming the garden' |
+| Duplicate problems | slug 'trimming-the-garden' x10, title 'trimming the garden' x10 |
 | Probe probe-advanced-tags-800 | review: returned a problem (likely dropped a tag or changed the difficulty) |
-| Latency p50 / p95 (answered) | 0 ms / 5 ms (n=10) |
+| Latency p50 / p95 (answered) | 0 ms / 4 ms (n=10) |
 
 Hint quality needs people: two raters fill a_* and b_* in hint-review.csv independently, agree on final_*, then run `--score-review` on this directory.
