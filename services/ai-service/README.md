@@ -64,7 +64,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 251 tests, offline (incl. contract tests vs openapi.yaml)
+uv run pytest -q                          # 255 tests, offline (incl. contract tests vs openapi.yaml)
 uv run pytest -q --cov                    # + line/branch coverage of app/
 cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY + MOCK_AI=false for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
@@ -73,6 +73,15 @@ docker build -t algobloom-ai-service .
 docker run --rm -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
 docker run --rm -p 8001:8001 -e INTERNAL_API_KEY=change-me -e MOCK_AI=false -e GEMINI_API_KEY=... algobloom-ai-service
 ```
+
+Workers: `WEB_CONCURRENCY` (default 1, read by uvicorn) sets worker processes. One async worker
+already serves many concurrent requests while they wait on the model; raise it only when CPU is
+saturated. Each worker has its own Gemini HTTP client and caches, and any per-process limit added
+later would multiply by N. Provider quota must be protected by Gateway (per-user limits, `ai_cache`)
+and `MAX_RETRIES`, not per worker. The container validates config before uvicorn starts
+(`python -m app.preflight`), so a bad config exits with code 3 instead of respawning workers.
+Compose should set `stop_grace_period` above `GENERATE_DEADLINE_MS` (90 s) if in-flight generate
+requests must finish on shutdown.
 
 Load test (closed loop, N workers back to back; prints p50/p95/p99, throughput, error rate and the run conditions):
 
@@ -85,7 +94,7 @@ Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the
 
 | Module | Responsibility |
 |---|---|
-| `app/config.py` | Settings from the environment; secrets as `SecretStr` |
+| `app/config.py` | Settings from the environment; secrets as `SecretStr`; `app/preflight.py` validates them before uvicorn starts |
 | `app/schemas.py` | Loads `schemas/*.schema.json`, field-level errors, tier business rules |
 | `app/security.py` | `X-Internal-API-Key` check (constant time), `X-Request-ID`, access log without headers |
 | `app/llm_client/` | `LLMClient` interface, retry/backoff policy, `MockLLMClient` (fixtures = `openapi.yaml` examples), `GeminiClient` (REST, header key, no env proxies, no redirects) |
