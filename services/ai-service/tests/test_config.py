@@ -16,10 +16,82 @@ def test_internal_key_is_required(monkeypatch):
         Settings(_env_file=None)
 
 
-def test_live_mode_refuses_to_start_without_client():
-    s = Settings(internal_api_key="k", mock_ai=False, gemini_api_key="g", _env_file=None)
-    with pytest.raises(RuntimeError, match="#12"):
-        create_app(s)
+def test_live_mode_wires_all_gemini_settings(no_network):
+    from fastapi.testclient import TestClient
+
+    from app.llm_client import LLMRequest
+    from app.llm_client.gemini import GeminiClient
+
+    s = Settings(internal_api_key="k", mock_ai=False, gemini_api_key="g", gemini_model="gemini-3.6-flash",
+                 gemini_base_url="https://proxy.example.internal/", gemini_thinking_level="LOW",
+                 gemini_max_output_tokens=4096, _env_file=None)
+    app = create_app(s)
+    gen = app.state.problem_generator.llm
+    assert isinstance(gen, GeminiClient) and gen.model_version == "gemini-3.6-flash"
+    assert str(gen._client.base_url) == "https://proxy.example.internal"
+    cfg = gen.build_body(LLMRequest(task="t", system="s", user="u"))["generationConfig"]
+    assert cfg["thinkingConfig"] == {"thinkingLevel": "LOW"} and cfg["maxOutputTokens"] == 4096
+    with TestClient(app) as c:
+        assert c.get("/health").json()["mock_ai"] is False
+    assert gen.closed, "lifespan must close the client the app created"
+
+
+def test_injected_client_is_not_closed_by_lifespan(settings):
+    from fastapi.testclient import TestClient
+
+    from app.llm_client.gemini import GeminiClient
+
+    llm = GeminiClient("g", "gemini-3.8-flash")
+    with TestClient(create_app(settings, llm=llm)):
+        pass
+    assert not llm.closed
+
+
+@pytest.mark.parametrize("url", ["http://generativelanguage.googleapis.com", "ftp://x", "generativelanguage.googleapis.com",
+                                 "https://"])
+def test_base_url_must_be_https(url):
+    with pytest.raises(ValidationError):
+        Settings(internal_api_key="k", gemini_base_url=url, _env_file=None)
+
+
+@pytest.mark.parametrize("url", ["http://localhost:9000", "http://127.0.0.1:8080/"])
+def test_base_url_http_allowed_for_localhost(url):
+    assert Settings(internal_api_key="k", gemini_base_url=url, _env_file=None).gemini_base_url.startswith("http://")
+
+
+def test_empty_base_url_uses_default():
+    s = Settings(internal_api_key="k", gemini_base_url="", _env_file=None)
+    assert s.gemini_base_url == "https://generativelanguage.googleapis.com"
+
+
+@pytest.mark.parametrize("model", ["../v1/files", "gemini 3", "gemini-3.8-flash?key=x", ""])
+def test_model_id_is_restricted(model):
+    with pytest.raises(ValidationError):
+        Settings(internal_api_key="k", gemini_model=model, _env_file=None)
+
+
+def test_max_output_tokens_lower_bound():
+    with pytest.raises(ValidationError):
+        Settings(internal_api_key="k", gemini_max_output_tokens=10, _env_file=None)
+
+
+def test_env_example_keys_are_real_settings():
+    from pathlib import Path
+
+    env = Path(__file__).resolve().parent.parent / ".env.example"
+    keys = {line.split("=", 1)[0].strip().lower() for line in env.read_text().splitlines()
+            if line.strip() and not line.lstrip().startswith("#") and "=" in line}
+    assert keys == set(Settings.model_fields), keys ^ set(Settings.model_fields)
+
+
+def test_empty_optional_gemini_settings_are_unset():
+    s = Settings(internal_api_key="k", gemini_thinking_level="", gemini_max_output_tokens="", _env_file=None)
+    assert s.gemini_thinking_level is None and s.gemini_max_output_tokens is None
+
+
+def test_invalid_thinking_level_rejected():
+    with pytest.raises(ValidationError):
+        Settings(internal_api_key="k", gemini_thinking_level="TURBO", _env_file=None)
 
 
 def test_defaults_match_env_example():

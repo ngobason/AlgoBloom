@@ -1,6 +1,8 @@
 """App factory. Run with: uvicorn app.main:app --host 0.0.0.0 --port 8001"""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import cache
 
 from fastapi import FastAPI, Request
@@ -11,6 +13,7 @@ from app.agents import ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
 from app.errors import AIErrorCode, AIServiceError, error_response, request_id_of
 from app.llm_client import LLMClient, RetryPolicy
+from app.llm_client.gemini import GeminiClient
 from app.llm_client.mock import MockLLMClient
 
 log = logging.getLogger("algobloom.ai")
@@ -19,8 +22,14 @@ log = logging.getLogger("algobloom.ai")
 def _default_llm(settings: Settings) -> LLMClient:
     if settings.mock_ai:
         return MockLLMClient()
-    # The live Gemini client is implemented in issue #12.
-    raise RuntimeError("MOCK_AI=false needs the live provider client (issue #12); set MOCK_AI=true")
+    assert settings.gemini_api_key is not None  # enforced by Settings validation
+    return GeminiClient(
+        settings.gemini_api_key.get_secret_value(),
+        settings.gemini_model,
+        base_url=settings.gemini_base_url,
+        thinking_level=settings.gemini_thinking_level,
+        max_output_tokens=settings.gemini_max_output_tokens,
+    )
 
 
 def create_app(
@@ -29,11 +38,20 @@ def create_app(
     policy: RetryPolicy | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    owns_llm = llm is None  # only close clients this app created
     llm = llm or _default_llm(settings)
     policy = policy or RetryPolicy(max_retries=settings.max_retries, base_backoff_ms=settings.base_backoff_ms)
     schemas.preload()
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        aclose = getattr(llm, "aclose", None)
+        if owns_llm and aclose is not None:
+            await aclose()
+
     app = FastAPI(
+        lifespan=lifespan,
         title="AlgoBloom AI Pedagogical Service",
         version="0.1.0",
         # The contract is services/ai-service/openapi.yaml; no generated docs on an internal port.
