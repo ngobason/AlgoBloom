@@ -89,3 +89,37 @@ def test_generate_tag_length_limits(client):
     err = _err(client.post("/internal/ai/generate-problem", headers=AUTH, json=req))
     fields = {d["field"] for d in err["details"]}
     assert "tags[0]" in fields and "student_weakness_context.weak_tags" in fields
+
+
+def test_body_over_cap_is_413_before_parsing(make_client):
+    c = make_client(max_body_bytes=2048)
+    r = c.post("/internal/ai/analyze-complexity", headers=AUTH,
+               content=b"{" + b" " * 4096 + b"}")  # not even valid JSON: size check comes first
+    assert r.status_code == 413
+    err = r.json()["error"]
+    assert err["code"] == "PAYLOAD_TOO_LARGE" and err["retryable"] is False
+    assert err["details"] == [{"field": "body", "reason": "must be at most 2048 bytes"}]
+
+
+def test_chunked_body_over_cap_is_413(make_client):
+    c = make_client(max_body_bytes=2048)
+
+    def chunks():
+        for _ in range(8):
+            yield b" " * 512
+
+    r = c.post("/internal/ai/analyze-complexity", headers=AUTH, content=chunks())
+    assert r.status_code == 413
+
+
+def test_default_cap_fits_max_source_code(client):
+    """A maximal valid request (65536-char source with JSON escaping) stays under the default cap."""
+    import json as _json
+    body = _json.dumps({**ANALYZE_REQUEST, "source_code": "\n" * 65536}).encode()
+    assert len(body) < 524_288
+    assert client.post("/internal/ai/analyze-complexity", headers=AUTH, content=body).status_code == 200
+
+
+def test_413_requires_auth_first(make_client):
+    c = make_client(max_body_bytes=2048)
+    assert c.post("/internal/ai/analyze-complexity", content=b" " * 4096).status_code == 401
