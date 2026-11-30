@@ -3,7 +3,7 @@ using namespace std;
 int main() {
     ios::sync_with_stdio(false); cin.tie(nullptr);
     int n; cin >> n;
-    vector<int> best;  // best[k] = smallest last value of an increasing run of length k+1
+    vector<int> best;
     for (int i = 0; i < n; ++i) {
         int x; cin >> x;
         int lo = 0, hi = best.size();
