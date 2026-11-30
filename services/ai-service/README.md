@@ -64,7 +64,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 272 tests, offline (incl. contract tests vs openapi.yaml)
+uv run pytest -q                          # 450 tests, offline (incl. contract tests vs openapi.yaml; one sandbox test needs Docker)
 uv run pytest -q --cov                    # + line/branch coverage of app/
 cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY + MOCK_AI=false for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
@@ -90,6 +90,9 @@ INTERNAL_API_KEY=change-me uv run python loadtest/run.py --endpoint analyze -c 1
 ```
 With `MOCK_AI=true` the numbers measure the service itself, not Gemini; label live-provider runs separately.
 
+Quality evaluation (Big-O accuracy on team-written submissions against no-model baselines, generated-problem
+checks in a sandbox, two-rater hint review): see [`evaluation/README.md`](evaluation/README.md).
+
 Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the agents without touching routes:
 
 | Module | Responsibility |
@@ -101,6 +104,7 @@ Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the
 | `app/agents/` | Prompts, one model call per request, output validation; fills `model_version` and echoes `target_complexity` |
 | `app/routes/` | `/health`, `/internal/ai/*`; request validation before any model call |
 | `app/errors.py` | `AIErrorResponse` envelope and code → HTTP status / `retryable` |
+| `evaluation/`, `loadtest/` | Offline quality evaluation and load test; not part of the image |
 
 `MOCK_AI=true` returns the same JSON as the Prism mock on port 4011, so Gateway can switch between them without changes.
 

@@ -97,6 +97,15 @@ def test_build_info_records_provenance(case):
     info = json.loads((build_analyze.HERE / "build_info.json").read_text(encoding="utf-8"))["cases"][case["id"]]
     assert info["time_limit_ms"] == PROBLEMS[case["problem"]]["time_limit_ms"]
     assert info["sha256"]["solution"] == build_analyze._sha256(build_analyze.HERE / "solutions" / case["solution"])
+    problem_dir = build_analyze.HERE / "problems" / case["problem"]
+    assert info["sha256"]["gen"] == build_analyze._sha256(problem_dir / "gen.py")
+    assert info["sha256"]["ref"] == build_analyze._sha256(problem_dir / "ref.cpp")
+
+
+def test_measured_tiers_match_the_contract():
+    from evaluation import measure_analyze
+
+    assert measure_analyze.TIERS == schemas.TIER_MAX_N
 
 
 def test_parse_report_uses_the_last_report_line():

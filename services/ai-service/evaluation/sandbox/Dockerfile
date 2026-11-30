@@ -1,8 +1,8 @@
 # Sandbox for running programs during evaluation: model-written generators and references
 # (one container per program run) and the team's analyze solutions (build_analyze.py).
 # Build:  docker build -t algobloom-eval-sandbox evaluation/sandbox
-# Containers are started with no network, a read-only root, limited CPU/memory/pids/files,
-# no capabilities and no logs (see evaluation/sandbox.py).
+# Per-program containers: no network, read-only root, capped CPU/memory/pids/files, no
+# capabilities, no logs (evaluation/sandbox.py). build_analyze.py runs one container with its own limits.
 FROM python:3.12.14-slim
 COPY launcher.c /tmp/launcher.c
 RUN apt-get update \

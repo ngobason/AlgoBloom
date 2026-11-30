@@ -25,7 +25,6 @@ from app import schemas
 from evaluation import measure_analyze
 
 HERE = Path(__file__).resolve().parent / "analyze"
-TIERS = schemas.TIER_MAX_N
 PROBLEMS = json.loads((HERE / "problems.json").read_text(encoding="utf-8"))
 CASES = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
 SANDBOX_IMAGE = "algobloom-eval-sandbox"

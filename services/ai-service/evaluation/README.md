@@ -8,21 +8,25 @@ student code: the Gemini Free Tier terms allow Google to use submitted content.
 | Endpoint | Set | Measured automatically | Needs people |
 |---|---|---|---|
 | analyze-complexity | 27 team-written solutions over 10 problems (`analyze/`); Big-O known; timings measured on Linux/g++ | Big-O label accuracy per group, next to two no-model baselines; outcomes (guard blocks, invalid output, provider errors); keyword leak flags; latency | Hint quality (spoils / diagnosis correct / helpful), answers the matcher rejected |
-| generate-problem | 10 tag/difficulty requests and 1 refusal probe (`generate/requests.json`) | Schema-valid problem returned; limits honoured; generator runs on all tiers and is deterministic; reference compiles, matches the samples and runs every tier within the teacher's time and memory limits; heuristic flags; duplicates | Statement and samples agree, tags actually used, difficulty plausible |
+| generate-problem | 10 tag/difficulty requests and 1 refusal probe (`generate/requests.json`) | Schema-valid problem returned; every tier keeps the teacher's time limit; generator runs on every tier (seeds 1, 2) and repeats its output for a seed (checked on tier 2); reference compiles, matches the samples and runs every generated test within the teacher's time and memory limits; heuristic flags; duplicates | Statement and samples agree, tags actually used, difficulty plausible |
 
 How to read the numbers:
 - **Baselines.** "always O(N^2)" and a verdict rule that reads no code (AC: echo the target; TLE: guess from
-  the first TLE tier) are scored per group. On cases that already match the target the rule is right by
-  construction, so the model's score there is not skill. The "verdict rule wrong" group (7 cases, listed in
+  the first TLE tier) are scored per group. On AC cases that match the target the rule echoes the target and
+  is right by construction (8 of the 9 "matches target" cases; subset-dp-py is TLE), so the model's score
+  there is not skill. The "verdict rule wrong" group (7 cases, listed in
   the report) is where reading the code matters; the report also gives a paired McNemar test against the rule.
-- **Uncertainty.** Each rate has a 95% Wilson interval, about ±20 points at 25 cases. It covers sampling of
-  cases only: the cases come from 10 problems (not independent), and the model samples at its default
-  temperature, so use `--repeats 3` and report the spread across runs.
+- **Uncertainty.** Each rate has a 95% Wilson interval: up to about ±18 points on all 27 cases and ±20–30
+  within groups (about ±30 for the 7 rule-wrong cases). It covers sampling of cases only: the cases come
+  from 10 problems (not independent), and the model samples at its default temperature, so use
+  `--repeats 3`. Group tables and review sheets use run 1; other runs add per-run accuracy and the cases
+  whose result changed (incomplete runs are left out).
 - **Matcher.** Big-O answers are compared after normalising notation (spelling, factor and term order,
-  dominated terms). Accepted answers are the tight bound plus the textbook bound where listed. Rejected
+  N·N = N^2) and dropping a term contained in another term of the same sum (Q + NQ = NQ). Only the first
+  bound counts ("O(N) time, O(1) space" is O(N)). Accepted answers are the tight bound plus the textbook bound where listed. Rejected
   answers are listed in `summary.md` and `answer-review.csv`; accepting one changes the "after review" score
   only, and both scores are reported.
-- **Leak flags** are case-specific keywords on cases slower than the target that passed the production guard.
+- **Leak flags** are problem-specific keywords on cases slower than the target that passed the production guard.
   Paraphrases and other languages are missed: a lower bound.
 - **Program checks** show the programs run under the teacher's limits on this machine or in the sandbox. They
   do not prove the problem is correct (that needs an independent solution: the judge's verification step),
@@ -40,7 +44,8 @@ uv run python -m evaluation.build_analyze          # Linux + g++ in the sandbox,
 
 Each solution is checked against the trusted reference at small N, then run on one generated test per tier
 (seed = tier). Status is the majority of 3 runs, time the median; `analyze/build_info.json` records the
-environment, limit, file hashes and any unstable tier. A test fails if a solution changes without a rebuild.
+environment, limit, file hashes and any unstable tier. A test fails if a solution, generator, reference or
+time limit changes without a rebuild.
 
 ## Run
 
@@ -50,19 +55,23 @@ MOCK_AI=false GEMINI_API_KEY=... uv run python -m evaluation.run --repeats 3 # l
 uv run python -m evaluation.run --task analyze --only lis-quadratic ng-stack
 ```
 
-A live run with `--repeats 3` makes 27 × 3 + 11 = 92 model calls. The run stops if the first 3 calls all fail
+A live run with `--repeats 3` makes 27 × 3 + 11 = 92 requests; each can use up to 4 provider calls when
+429/5xx responses are retried (`MAX_RETRIES=3`). The run stops if the first 3 calls all fail
 with provider errors (bad key, model id or quota). Model-written programs run only in the sandbox: one
-container per compile or run, no network, read-only, no capabilities, capped CPU, memory, pids, files and
-output. `--exec local` is refused unless the client is the mock (whose programs are our fixture).
+container per compile or run, no network, read-only root (the work directory is writable only while
+compiling, with a file-size cap), no capabilities, capped CPU, memory, swap, pids, files and output; the
+launcher is PID 1, kills every other process before reporting and measures memory from the cgroup. `--exec local` is refused unless the client is the mock (whose programs are our fixture).
 
-Results go to `results/<date>-<model>/` and are written as they come in: `summary.md` / `summary.json`
-(scores and run conditions: model, thinking level, commit, dataset build), `analyze.jsonl` /
-`generate.jsonl` (every response), `hint-review.csv`, `answer-review.csv`.
+Results go to `results/<UTC date>-<model>/` (with a `-2`, `-3` suffix if it exists). `analyze.jsonl` /
+`generate.jsonl` (every response) are appended as each call finishes; `summary.md` / `summary.json` (scores
+and run conditions: model, thinking level, commit, dataset build), `hint-review.csv` and
+`answer-review.csv` are written at the end, also after an abort or Ctrl-C.
 
 ## Manual review
 
 1. Two team members rate every row of `hint-review.csv` independently (columns `a_*` and `b_*`; rows are
-   shuffled and show no expected answer or automatic flag):
+   shuffled and show no expected answer or automatic flag, but case ids name the solution, e.g.
+   `tri-cubic`: do not use them):
    - `spoils` y/n: the hint or a question gives away the technique or code (e.g. "keep a running total of the
      first i elements" for range sums).
    - `diagnosis_ok` y/n: `bottleneck_summary` names the real bottleneck of the code in `request_file`.
@@ -73,4 +82,5 @@ Results go to `results/<date>-<model>/` and are written as they come in: `summar
 3. One person marks `accept` = y in `answer-review.csv` for rejected answers that are in fact right.
 4. `uv run python -m evaluation.run --score-review evaluation/results/<run>` writes `review.json`: agreement,
    Cohen's kappa (quadratic-weighted for `helpful`), the final distribution and the after-review accuracy.
-   With about 25 rows kappa is uncertain by roughly ±0.25; report raw agreement as well.
+   With 25–27 rows kappa is uncertain by about ±0.25 at best and ±0.5 when one answer dominates (e.g.
+   spoils = n); report raw agreement as well.
