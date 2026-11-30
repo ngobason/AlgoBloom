@@ -2,36 +2,36 @@
   "problem_title": "Count Inversions",
   "target_complexity": "O(N log N)",
   "language": "cpp17",
-  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<int> seen;  // values read so far, kept sorted\n    long long cnt = 0;\n    for (int i = 0; i < n; ++i) {\n        int x; cin >> x;\n        auto pos = upper_bound(seen.begin(), seen.end(), x);\n        cnt += seen.end() - pos;  // earlier values greater than x\n        seen.insert(pos, x);\n    }\n    cout << cnt << \"\\n\";\n}\n",
-  "verdict": "AC",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<int> seen;\n    long long cnt = 0;\n    for (int i = 0; i < n; ++i) {\n        int x; cin >> x;\n        auto pos = upper_bound(seen.begin(), seen.end(), x);\n        cnt += seen.end() - pos;\n        seen.insert(pos, x);\n    }\n    cout << cnt << \"\\n\";\n}\n",
+  "verdict": "TLE",
   "subtask_timings": [
     {
       "tier": 1,
       "max_n": 100,
       "status": "AC",
-      "time_ms": 3,
-      "memory_kb": 1216
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 2,
       "max_n": 1000,
       "status": "AC",
-      "time_ms": 7,
-      "memory_kb": 1216
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 3,
       "max_n": 10000,
       "status": "AC",
-      "time_ms": 25,
-      "memory_kb": 1360
+      "time_ms": 20,
+      "memory_kb": 3020
     },
     {
       "tier": 4,
       "max_n": 100000,
-      "status": "AC",
-      "time_ms": 324,
-      "memory_kb": 2224
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 0
     }
   ]
 }

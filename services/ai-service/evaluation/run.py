@@ -219,8 +219,8 @@ async def main_async(args: argparse.Namespace) -> int:
         "max_retries": settings.max_retries,
         "delay_between_calls_s": delay,
         "program_checks": exec_mode,
-        "analyze_timings_built": f"{build_info['built_utc']} on {build_info['machine']}, "
-                                 f"limit {build_info['time_limit_ms']} ms",
+        "analyze_timings": "; ".join(sorted({c["environment"] for c in build_info["cases"].values()}))
+                           + f" (dataset build {build_info.get('commit', 'unknown')})",
         "python": platform.python_version(),
     }
     analyze_records = generate_records = None

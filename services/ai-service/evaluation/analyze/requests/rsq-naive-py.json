@@ -9,29 +9,29 @@
       "tier": 1,
       "max_n": 100,
       "status": "AC",
-      "time_ms": 18,
-      "memory_kb": 13248
+      "time_ms": 8,
+      "memory_kb": 9352
     },
     {
       "tier": 2,
       "max_n": 1000,
       "status": "AC",
-      "time_ms": 21,
-      "memory_kb": 13728
+      "time_ms": 11,
+      "memory_kb": 9480
     },
     {
       "tier": 3,
       "max_n": 10000,
       "status": "AC",
-      "time_ms": 176,
-      "memory_kb": 17200
+      "time_ms": 283,
+      "memory_kb": 12040
     },
     {
       "tier": 4,
       "max_n": 100000,
       "status": "TLE",
       "time_ms": 1001,
-      "memory_kb": 43984
+      "memory_kb": 0
     }
   ]
 }

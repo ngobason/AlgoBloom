@@ -85,3 +85,15 @@ def test_committed_request_matches_case_and_contract(case):
 
 def test_no_stray_request_files():
     assert {p.stem for p in REQUESTS.glob("*.json")} == {c["id"] for c in CASES}
+
+
+def test_build_rejects_unknown_case_ids():
+    with pytest.raises(SystemExit):
+        build_analyze.main(["--only", "no-such-case", "--exec", "local"])
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
+def test_build_info_records_provenance(case):
+    info = json.loads((build_analyze.HERE / "build_info.json").read_text(encoding="utf-8"))["cases"][case["id"]]
+    assert info["time_limit_ms"] == PROBLEMS[case["problem"]]["time_limit_ms"]
+    assert info["sha256"]["solution"] == build_analyze._sha256(build_analyze.HERE / "solutions" / case["solution"])

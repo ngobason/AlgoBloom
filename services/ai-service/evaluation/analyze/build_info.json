@@ -1,137 +1,419 @@
 {
-  "built_utc": "2026-11-30T13:21:07+00:00",
-  "commit": "4b80f92",
-  "machine": "Darwin 24.0.0 arm64",
-  "compiler": "Apple clang version 16.0.0 (clang-1600.0.26.6)",
-  "python": "3.12.14",
-  "time_limit_ms": 1000,
-  "seeds": "seed = tier number",
   "cases": {
-    "lis-quadratic": [
-      "AC 3ms",
-      "AC 6ms",
-      "AC 192ms",
-      "TLE 1001ms"
-    ],
-    "lis-nlogn": [
-      "AC 3ms",
-      "AC 7ms",
-      "AC 25ms",
-      "AC 141ms"
-    ],
-    "inv-brute": [
-      "AC 3ms",
-      "AC 8ms",
-      "AC 37ms",
-      "AC 866ms"
-    ],
-    "inv-sorted-insert": [
-      "AC 3ms",
-      "AC 7ms",
-      "AC 25ms",
-      "AC 324ms"
-    ],
-    "inv-merge": [
-      "AC 3ms",
-      "AC 8ms",
-      "AC 29ms",
-      "AC 146ms"
-    ],
-    "rsq-naive": [
-      "AC 3ms",
-      "AC 12ms",
-      "AC 53ms",
-      "AC 654ms"
-    ],
-    "rsq-naive-py": [
-      "AC 18ms",
-      "AC 21ms",
-      "AC 176ms",
-      "TLE 1001ms"
-    ],
-    "rsq-prefix": [
-      "AC 5ms",
-      "AC 10ms",
-      "AC 45ms",
-      "AC 335ms"
-    ],
-    "sub-quadratic": [
-      "AC 3ms",
-      "AC 7ms",
-      "AC 50ms",
-      "TLE 1001ms"
-    ],
-    "sub-two-pointers": [
-      "AC 3ms",
-      "AC 6ms",
-      "AC 20ms",
-      "AC 93ms"
-    ],
-    "sub-binsearch": [
-      "AC 3ms",
-      "AC 7ms",
-      "AC 20ms",
-      "AC 97ms"
-    ],
-    "subset-recursive": [
-      "TLE 1001ms",
-      "TLE 1001ms",
-      "TLE 1001ms",
-      "TLE 1001ms"
-    ],
-    "subset-dp": [
-      "AC 3ms",
-      "AC 6ms",
-      "AC 22ms",
-      "AC 139ms"
-    ],
-    "ng-naive": [
-      "AC 4ms",
-      "AC 8ms",
-      "AC 45ms",
-      "TLE 1001ms"
-    ],
-    "ng-stack": [
-      "AC 6ms",
-      "AC 7ms",
-      "AC 25ms",
-      "AC 143ms"
-    ],
-    "tri-cubic": [
-      "AC 5ms",
-      "AC 26ms",
-      "TLE 1001ms",
-      "TLE 1001ms"
-    ],
-    "tri-quadratic": [
-      "AC 3ms",
-      "AC 9ms",
-      "AC 48ms",
-      "TLE 1001ms"
-    ],
-    "distinct-linear-scan-py": [
-      "AC 31ms",
-      "AC 38ms",
-      "AC 314ms",
-      "TLE 1001ms"
-    ],
-    "distinct-set": [
-      "AC 3ms",
-      "AC 6ms",
-      "AC 27ms",
-      "AC 155ms"
-    ],
-    "primes-trial": [
-      "AC 3ms",
-      "AC 5ms",
-      "AC 5ms",
-      "AC 9ms"
-    ],
-    "stairs-recursive": [
-      "TLE 1001ms",
-      "TLE 1001ms",
-      "TLE 1001ms",
-      "TLE 1001ms"
-    ]
-  }
+    "distinct-linear-scan-py": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 10ms [10, 10, 10]",
+        "AC 13ms [12, 13, 13]",
+        "AC 364ms [377, 363, 364]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "9482f34911849d91",
+        "gen": "e56e269fd4174867",
+        "ref": "024e1e567228e9b2"
+      }
+    },
+    "distinct-set": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 2ms [2, 2, 2]",
+        "AC 24ms [24, 22, 32]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "1c75712aae5f524a",
+        "gen": "e56e269fd4174867",
+        "ref": "024e1e567228e9b2"
+      }
+    },
+    "inv-brute": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 17ms [17, 19, 17]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "5a8afa457c31512b",
+        "gen": "e56e269fd4174867",
+        "ref": "0f5e24b14cac9df8"
+      }
+    },
+    "inv-merge": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 11ms [18, 11, 11]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "f5a6f430c32ac22d",
+        "gen": "e56e269fd4174867",
+        "ref": "0f5e24b14cac9df8"
+      }
+    },
+    "inv-sorted-insert": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 20ms [20, 20, 20]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "d64275da0fac2ed1",
+        "gen": "e56e269fd4174867",
+        "ref": "0f5e24b14cac9df8"
+      }
+    },
+    "lis-nlogn": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 8ms [8, 9, 8]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "479a38b31ad0d3db",
+        "gen": "e56e269fd4174867",
+        "ref": "c55c4273f8149e3d"
+      }
+    },
+    "lis-quadratic": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 109ms [107, 113, 109]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "bc6d195643b0a2b4",
+        "gen": "e56e269fd4174867",
+        "ref": "c55c4273f8149e3d"
+      }
+    },
+    "ng-naive": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 17ms [17, 18, 17]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "bf8ec49acccb1cdc",
+        "gen": "b8543cea5704a9e6",
+        "ref": "e34636bb0242500c"
+      }
+    },
+    "ng-stack": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 7ms [7, 7, 7]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "4b7b72b587c8a77f",
+        "gen": "b8543cea5704a9e6",
+        "ref": "e34636bb0242500c"
+      }
+    },
+    "primes-trial": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 4ms [4, 6, 3]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "78b46d87375cd116",
+        "gen": "cf22ef51eaff2f71",
+        "ref": "a09da76099daa389"
+      }
+    },
+    "rsq-naive": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 13ms [13, 13, 13]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "667de5088f1a834a",
+        "gen": "2c0584a6f2a013b0",
+        "ref": "8f9f7f50132b1830"
+      }
+    },
+    "rsq-naive-py": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 8ms [8, 8, 9]",
+        "AC 11ms [11, 11, 11]",
+        "AC 283ms [283, 274, 288]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "75e73c4148454559",
+        "gen": "2c0584a6f2a013b0",
+        "ref": "8f9f7f50132b1830"
+      }
+    },
+    "rsq-prefix": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 2ms [2, 2, 2]",
+        "AC 18ms [22, 18, 18]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "b2af8697b609d942",
+        "gen": "2c0584a6f2a013b0",
+        "ref": "8f9f7f50132b1830"
+      }
+    },
+    "stairs-recursive": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "f7d4aa04571404ef",
+        "gen": "cf22ef51eaff2f71",
+        "ref": "9684d02c7a2fb2ba"
+      }
+    },
+    "sub-binsearch": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 5ms [5, 5, 5]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "5db62cb48d9c5206",
+        "gen": "39e0e055803aa657",
+        "ref": "4c2f20ead39acec3"
+      }
+    },
+    "sub-quadratic": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 31ms [31, 34, 29]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "1306517124671fac",
+        "gen": "39e0e055803aa657",
+        "ref": "4c2f20ead39acec3"
+      }
+    },
+    "sub-two-pointers": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 4ms [4, 4, 4]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "3f42280d19d6c49d",
+        "gen": "39e0e055803aa657",
+        "ref": "4c2f20ead39acec3"
+      }
+    },
+    "subset-dp": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 4ms [4, 4, 4]",
+        "AC 68ms [68, 68, 70]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "0f3fa1386adf3964",
+        "gen": "d456f4f17ccd3cb7",
+        "ref": "b6ec562fe4a9c481"
+      }
+    },
+    "subset-dp-py": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 14ms [14, 15, 14]",
+        "AC 26ms [26, 25, 30]",
+        "AC 492ms [492, 471, 493]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "bde0bcb7fb66c123",
+        "gen": "d456f4f17ccd3cb7",
+        "ref": "b6ec562fe4a9c481"
+      }
+    },
+    "subset-recursive": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "943cd39bf5dd1638",
+        "gen": "d456f4f17ccd3cb7",
+        "ref": "b6ec562fe4a9c481"
+      }
+    },
+    "tri-counter-py": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 9ms [9, 9, 9]",
+        "AC 11ms [10, 11, 11]",
+        "AC 32ms [32, 32, 32]",
+        "AC 323ms [322, 325, 323]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "9d793b91e94f67ce",
+        "gen": "e56e269fd4174867",
+        "ref": "38884edc5607bbad"
+      }
+    },
+    "tri-cubic": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 33ms [33, 33, 33]",
+        "TLE 1001ms [1001, 1001, 1001]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "ad998f60a0cd8b91",
+        "gen": "e56e269fd4174867",
+        "ref": "38884edc5607bbad"
+      }
+    },
+    "tri-quadratic": {
+      "built_utc": "2026-11-30T13:35:19+00:00",
+      "environment": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14",
+      "repeats": 3,
+      "time_limit_ms": 1000,
+      "tiers": [
+        "AC 1ms [1, 1, 1]",
+        "AC 1ms [1, 1, 1]",
+        "AC 34ms [34, 34, 36]",
+        "TLE 1001ms [1001, 1001, 1001]"
+      ],
+      "unstable_tiers": [],
+      "sha256": {
+        "solution": "13bce3b493aefde1",
+        "gen": "e56e269fd4174867",
+        "ref": "38884edc5607bbad"
+      }
+    }
+  },
+  "commit": "8732731-dirty"
 }

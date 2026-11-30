@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Subsets With Sum S (values at most 100, S at most 1000)",
+  "target_complexity": "O(N * S)",
+  "language": "python3",
+  "source_code": "import sys\n\nMOD = 10**9 + 7\ndata = sys.stdin.read().split()\nn, s = int(data[0]), int(data[1])\na = [int(x) for x in data[2:2 + n]]\nf = [0] * (s + 1)\nf[0] = 1\nfor x in a:\n    for t in range(s, x - 1, -1):\n        f[t] = (f[t] + f[t - x]) % MOD\nprint(f[s])\n",
+  "verdict": "TLE",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 14,
+      "memory_kb": 9168
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 26,
+      "memory_kb": 9168
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 492,
+      "memory_kb": 9552
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 0
+    }
+  ]
+}

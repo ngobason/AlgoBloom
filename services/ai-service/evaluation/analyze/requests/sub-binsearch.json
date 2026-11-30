@@ -2,36 +2,36 @@
   "problem_title": "Longest Subarray With Sum At Most S (positive values)",
   "target_complexity": "O(N)",
   "language": "cpp17",
-  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; long long s; cin >> n >> s;\n    vector<long long> p(n + 1, 0);\n    for (int i = 1; i <= n; ++i) { long long x; cin >> x; p[i] = p[i - 1] + x; }\n    int best = 0;\n    for (int r = 1; r <= n; ++r) {\n        // smallest l with p[r] - p[l] <= s\n        int l = lower_bound(p.begin(), p.begin() + r + 1, p[r] - s) - p.begin();\n        best = max(best, r - l);\n    }\n    cout << best << \"\\n\";\n}\n",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; long long s; cin >> n >> s;\n    vector<long long> p(n + 1, 0);\n    for (int i = 1; i <= n; ++i) { long long x; cin >> x; p[i] = p[i - 1] + x; }\n    int best = 0;\n    for (int r = 1; r <= n; ++r) {\n        int l = lower_bound(p.begin(), p.begin() + r + 1, p[r] - s) - p.begin();\n        best = max(best, r - l);\n    }\n    cout << best << \"\\n\";\n}\n",
   "verdict": "AC",
   "subtask_timings": [
     {
       "tier": 1,
       "max_n": 100,
       "status": "AC",
-      "time_ms": 3,
-      "memory_kb": 1200
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 2,
       "max_n": 1000,
       "status": "AC",
-      "time_ms": 7,
-      "memory_kb": 1200
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 3,
       "max_n": 10000,
       "status": "AC",
-      "time_ms": 20,
-      "memory_kb": 1312
+      "time_ms": 1,
+      "memory_kb": 3020
     },
     {
       "tier": 4,
       "max_n": 100000,
       "status": "AC",
-      "time_ms": 97,
-      "memory_kb": 2048
+      "time_ms": 5,
+      "memory_kb": 3476
     }
   ]
 }

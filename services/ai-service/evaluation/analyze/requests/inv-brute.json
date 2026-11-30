@@ -3,35 +3,35 @@
   "target_complexity": "O(N log N)",
   "language": "cpp17",
   "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<int> a(n);\n    for (auto& x : a) cin >> x;\n    long long cnt = 0;\n    for (int i = 0; i < n; ++i)\n        for (int j = i + 1; j < n; ++j)\n            if (a[i] > a[j]) cnt++;\n    cout << cnt << \"\\n\";\n}\n",
-  "verdict": "AC",
+  "verdict": "TLE",
   "subtask_timings": [
     {
       "tier": 1,
       "max_n": 100,
       "status": "AC",
-      "time_ms": 3,
-      "memory_kb": 1200
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 2,
       "max_n": 1000,
       "status": "AC",
-      "time_ms": 8,
-      "memory_kb": 1200
+      "time_ms": 1,
+      "memory_kb": 2892
     },
     {
       "tier": 3,
       "max_n": 10000,
       "status": "AC",
-      "time_ms": 37,
-      "memory_kb": 1280
+      "time_ms": 17,
+      "memory_kb": 3020
     },
     {
       "tier": 4,
       "max_n": 100000,
-      "status": "AC",
-      "time_ms": 866,
-      "memory_kb": 1632
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 0
     }
   ]
 }
