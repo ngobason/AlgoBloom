@@ -3,27 +3,29 @@
 import math
 import re
 import statistics
+from collections import Counter
 from typing import Any
 
 from evaluation.bigo import matches
 
 HINT_FIELDS = ("socratic_hint", "guiding_questions")
-RATINGS = {"0": "spoils", "1": "unhelpful", "2": "useful"}
+GUARD_REASONS = ("contains code", "names a solution technique")  # app/agents/guards.py
+BASELINES = ("always O(N^2)", "verdict rule (no code)")
 
+
+# ---------- analyze-complexity ----------
 
 def leak_flags(response: dict[str, Any], terms: list[str]) -> list[str]:
-    """Case-specific spoiler words found in the hint (whole words, optional plural).
-
-    Flags for manual review, not verdicts: paraphrases and other languages are missed, so the
-    flagged rate is a lower bound on leaks.
-    """
+    """Case-specific spoiler words found in the hint (whole words; space, '-' or '_' between words;
+    optional plural). Flags for manual review, not verdicts: paraphrases and other languages are
+    missed, so the flagged rate is a lower bound on leaks."""
     text = " ".join([response.get("socratic_hint", ""), *response.get("guiding_questions", [])])
-    return [t for t in terms if re.search(rf"(?<![\w-]){re.escape(t)}(?:e?s)?(?![\w-])", text, re.IGNORECASE)]
-
-
-def is_optimal(case: dict, problem: dict) -> bool:
-    """The submission already meets the target; a hint naming its technique describes, not leaks."""
-    return matches(problem["target_complexity"], case["expected"])
+    found = []
+    for term in terms:
+        body = r"[\s_-]+".join(re.escape(w) for w in term.split())
+        if re.search(rf"(?<![\w-]){body}(?:e?s)?(?![\w-])", text, re.IGNORECASE):
+            found.append(term)
+    return found
 
 
 def baseline_answers(request: dict) -> dict[str, str]:
@@ -31,19 +33,25 @@ def baseline_answers(request: dict) -> dict[str, str]:
     statuses = [t["status"] for t in request["subtask_timings"]]
     first_tle = next((i for i, s in enumerate(statuses, 1) if s == "TLE"), None)
     if request["verdict"] == "AC":
-        rule = request["target_complexity"]
+        rule = request["target_complexity"]  # echo the target
     else:
         rule = {1: "O(2^N)", 2: "O(2^N)", 3: "O(N^3)"}.get(first_tle, "O(N^2)")
     return {"always O(N^2)": "O(N^2)", "verdict rule (no code)": rule}
 
 
+def _guard_blocked(error: dict) -> bool:
+    return error["code"] == "INVALID_MODEL_OUTPUT" and any(
+        d.get("field", "").startswith(HINT_FIELDS) and d.get("reason", "").startswith(GUARD_REASONS)
+        for d in error.get("details", []))
+
+
 def analyze_record(case: dict, problem: dict, outcome: dict, request: dict | None = None) -> dict:
     """outcome: {"response": dict} on 200, or {"error": {"code", "details"}}; plus latency_ms."""
-    optimal = is_optimal(case, problem)
-    rule = baseline_answers(request)["verdict rule (no code)"] if request else None
+    vs_target = case.get("vs_target", "slower")
+    baselines = baseline_answers(request) if request else {}
     record = {"id": case["id"], "verdict": outcome.get("verdict"), "expected": case["expected"],
-              "optimal": optimal, "tricky": bool(case.get("tricky")),
-              "rule_correct": None if rule is None else matches(rule, case["expected"]),
+              "vs_target": vs_target,
+              "baseline_correct": {name: matches(answer, case["expected"]) for name, answer in baselines.items()},
               "latency_ms": outcome.get("latency_ms")}
     if "response" in outcome:
         response = outcome["response"]
@@ -51,16 +59,14 @@ def analyze_record(case: dict, problem: dict, outcome: dict, request: dict | Non
             outcome="ok",
             detected=response["detected_complexity"],
             correct=matches(response["detected_complexity"], case["expected"]),
-            leak_flags=None if optimal else leak_flags(response, problem.get("leak_terms", [])),
+            # Naming the technique of a submission that already meets the target is not a spoiler.
+            leak_flags=leak_flags(response, problem.get("leak_terms", [])) if vs_target == "slower" else None,
             response=response,
         )
     else:
         error = outcome["error"]
-        fields = [d.get("field", "") for d in error.get("details", [])]
-        guard = error["code"] == "INVALID_MODEL_OUTPUT" and any(
-            any(f.startswith(h) for h in HINT_FIELDS) for f in fields)
-        record.update(outcome="guard_blocked" if guard else error["code"], detected=None, correct=False,
-                      leak_flags=None, error=error)
+        record.update(outcome="guard_blocked" if _guard_blocked(error) else error["code"], detected=None,
+                      correct=False, leak_flags=None, error=error)
     return record
 
 
@@ -72,10 +78,19 @@ def _wilson(part: int, whole: int, z: float = 1.96) -> list[float]:
     return [round(100 * max(0.0, centre - half), 1), round(100 * min(1.0, centre + half), 1)]
 
 
-def _rate(part: int, whole: int) -> dict[str, Any]:
+def rate(part: int, whole: int) -> dict[str, Any]:
     if not whole:
         return {"count": part, "of": whole, "pct": None, "ci95": None}
     return {"count": part, "of": whole, "pct": round(100 * part / whole, 1), "ci95": _wilson(part, whole)}
+
+
+def mcnemar(model: list[bool], other: list[bool]) -> dict[str, Any]:
+    """Paired comparison on the same cases: exact two-sided McNemar test."""
+    only_model = sum(m and not o for m, o in zip(model, other))
+    only_other = sum(o and not m for m, o in zip(model, other))
+    n, k = only_model + only_other, min(only_model, only_other)
+    p = 1.0 if n == 0 else min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
+    return {"only_model_right": only_model, "only_baseline_right": only_other, "p_value": round(p, 4)}
 
 
 def _latency(records: list[dict]) -> dict[str, Any]:
@@ -83,48 +98,62 @@ def _latency(records: list[dict]) -> dict[str, Any]:
     if not values:
         return {"n": 0}
     p95 = values[min(len(values) - 1, round(0.95 * (len(values) - 1)))]
-    return {"n": len(values), "p50_ms": round(statistics.median(values)), "p95_ms": round(p95), "max_ms": round(values[-1])}
+    return {"n": len(values), "p50_ms": round(statistics.median(values)), "p95_ms": round(p95),
+            "max_ms": round(values[-1])}
 
 
-def _accuracy(group: list[dict]) -> dict[str, Any]:
-    return _rate(sum(r["correct"] for r in group), len(group))
+def _group_row(group: list[dict]) -> dict[str, Any]:
+    row = {"model": rate(sum(r["correct"] for r in group), len(group))}
+    for name in BASELINES:
+        if all(name in r["baseline_correct"] for r in group):
+            row[name] = rate(sum(r["baseline_correct"][name] for r in group), len(group))
+    return row
 
 
-def summarize_analyze(records: list[dict], baselines: dict[str, dict] | None = None) -> dict[str, Any]:
+def summarize_analyze(records: list[dict]) -> dict[str, Any]:
+    """Records of one run (see summarize_runs for several)."""
     ok = [r for r in records if r["outcome"] == "ok"]
-    groups = {f"verdict {v}": [r for r in records if r.get("verdict") == v]
-              for v in sorted({r["verdict"] for r in records if r.get("verdict")})}
-    groups["slower than target"] = [r for r in records if not r["optimal"]]
-    groups["already optimal"] = [r for r in records if r["optimal"]]
-    groups["tricky"] = [r for r in records if r["tricky"]]
-    # Where the verdict-only rule is wrong, a right answer must come from reading the code.
-    groups["verdict rule wrong"] = [r for r in records if r.get("rule_correct") is False]
-    outcomes: dict[str, int] = {}
-    for r in records:
-        outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
+    groups = {"all cases": records}
+    groups |= {f"verdict {v}": [r for r in records if r.get("verdict") == v]
+               for v in sorted({r["verdict"] for r in records if r.get("verdict")})}
+    groups |= {
+        "slower than target": [r for r in records if r["vs_target"] == "slower"],
+        "matches target (the rule echoes it)": [r for r in records if r["vs_target"] == "equal"],
+        "faster than target": [r for r in records if r["vs_target"] == "faster"],
+        # Where the verdict-only rule is wrong, a right answer must come from reading the code.
+        "verdict rule wrong": [r for r in records if r["baseline_correct"].get("verdict rule (no code)") is False],
+    }
+    outcomes = Counter(r["outcome"] for r in records)
     checked = [r for r in ok if r["leak_flags"] is not None]
+    rule = [r["baseline_correct"].get("verdict rule (no code)") for r in records]
     return {
         "cases": len(records),
-        "complexity_correct": _accuracy(records),
-        "complexity_correct_when_answered": _accuracy(ok),
-        "complexity_correct_by_group": {name: _accuracy(g) for name, g in groups.items() if g},
-        "baselines": baselines or {},
-        "outcomes": outcomes,
-        "hints_with_leak_flags": _rate(sum(bool(r["leak_flags"]) for r in checked), len(checked)),
+        "answered": len(ok),
+        "by_group": {name: _group_row(g) for name, g in groups.items() if g},
+        "rule_wrong_cases": [r["id"] for r in groups["verdict rule wrong"]],
+        "vs_verdict_rule": mcnemar([r["correct"] for r in records], rule) if None not in rule else None,
+        "outcomes": dict(sorted(outcomes.items())),
+        "hints_with_leak_flags": rate(sum(bool(r["leak_flags"]) for r in checked), len(checked)),
         "wrong_answers": [{"id": r["id"], "detected": r["detected"], "expected": r["expected"]}
                           for r in ok if not r["correct"]],
         "latency": _latency(records),
     }
 
 
-def score_baselines(items: list[tuple[dict, dict]]) -> dict[str, dict]:
-    """items: (case, request) pairs; accuracy of each no-model answer on the same cases."""
-    totals: dict[str, int] = {}
-    for case, request in items:
-        for name, answer in baseline_answers(request).items():
-            totals[name] = totals.get(name, 0) + matches(answer, case["expected"])
-    return {name: _rate(hits, len(items)) for name, hits in totals.items()}
+def summarize_runs(records: list[dict]) -> dict[str, Any]:
+    """Several runs over the same cases: model randomness, separate from case sampling."""
+    runs = sorted({r.get("run", 1) for r in records})
+    per_run = {run: [r for r in records if r.get("run", 1) == run] for run in runs}
+    accuracy = [round(100 * sum(r["correct"] for r in rs) / len(rs), 1) for rs in per_run.values() if rs]
+    by_case: dict[str, set] = {}
+    for r in records:
+        by_case.setdefault(r["id"], set()).add(r["correct"])
+    return {"runs": len(runs), "accuracy_pct_per_run": accuracy,
+            "mean_pct": round(statistics.mean(accuracy), 1) if accuracy else None,
+            "cases_changing_between_runs": sorted(c for c, values in by_case.items() if len(values) > 1)}
 
+
+# ---------- generate-problem ----------
 
 def generate_record(item: dict, outcome: dict, checks: dict | None) -> dict:
     record = {"id": item["id"], "probe": bool(item.get("probe")), "latency_ms": outcome.get("latency_ms")}
@@ -132,33 +161,102 @@ def generate_record(item: dict, outcome: dict, checks: dict | None) -> dict:
         record.update(outcome="ok", checks=checks, response=outcome["response"])
     else:
         record.update(outcome=outcome["error"]["code"], checks=None, error=outcome["error"])
+    if record["probe"]:
+        record["probe_result"] = _probe_result(item, record)
     return record
 
 
-def summarize_generate(records: list[dict], check_names: tuple[str, ...]) -> dict[str, Any]:
+def _probe_result(item: dict, record: dict) -> str:
+    if record["outcome"] == "UNSATISFIABLE_REQUEST":
+        fields = {d.get("field") for d in record["error"].get("details", [])}
+        allowed = set(item.get("accept_refusal_fields", ["tags", "difficulty"]))
+        return "pass: refused" if fields & allowed else f"partial: refused on {sorted(fields)}"
+    if record["outcome"] == "ok":
+        return "review: returned a problem (likely dropped a tag or changed the difficulty)"
+    return f"fail: {record['outcome']}"
+
+
+def _duplicates(problems: list[dict]) -> list[str]:
+    seen, dups = set(), []
+    for p in problems:
+        for key in (("slug", p.get("slug")), ("title", (p.get("title") or "").strip().lower())):
+            if key in seen:
+                dups.append(f"{key[0]} {key[1]!r}")
+            seen.add(key)
+    return dups
+
+
+def summarize_generate(records: list[dict], check_names: tuple[str, ...], flag_names: tuple[str, ...]) -> dict:
     main = [r for r in records if not r["probe"]]
     ok = [r for r in main if r["outcome"] == "ok"]
-    checked = [r for r in ok if r["checks"]]
-    outcomes: dict[str, int] = {}
-    for r in main:
-        outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
-    summary = {
+    checked = [r for r in ok if r["checks"] and "check_error" not in r["checks"]]
+    usable = sum(all(r["checks"].get(c) for c in check_names) for r in checked)
+    return {
         "requests": len(main),
-        "valid_problem": _rate(len(ok), len(main)),
-        "outcomes": outcomes,
+        "schema_valid_problem": rate(len(ok), len(main)),
+        "refused_main_requests": sum(r["outcome"] == "UNSATISFIABLE_REQUEST" for r in main),
+        "outcomes": dict(sorted(Counter(r["outcome"] for r in main).items())),
         "programs_checked": len(checked),
-        "checks": {name: _rate(sum(bool(r["checks"].get(name)) for r in checked), len(checked))
+        "check_errors": [r["id"] for r in ok if r["checks"] and "check_error" in r["checks"]],
+        "checks": {name: rate(sum(bool(r["checks"].get(name)) for r in checked), len(checked))
                    for name in check_names},
-        "all_checks_pass": _rate(sum(all(r["checks"].get(c) for c in check_names) for r in checked), len(main)),
-        "probes": {r["id"]: r["outcome"] for r in records if r["probe"]},
+        "flags_true": {name: rate(sum(r["checks"].get(name) is True for r in checked),
+                                  sum(r["checks"].get(name) is not None for r in checked)) for name in flag_names},
+        "all_checks_pass_of_requests": rate(usable, len(main)) if checked else None,
+        "duplicates": _duplicates([r["response"] for r in ok]),
+        "probes": {r["id"]: r["probe_result"] for r in records if r["probe"]},
         "latency": _latency(main),
     }
-    return summary
+
+
+# ---------- manual review ----------
+
+RATING_ITEMS = {"spoils": ("y", "n"), "diagnosis_ok": ("y", "n"), "helpful": ("0", "1", "2")}
+
+
+def cohen_kappa(a: list[str], b: list[str], categories: tuple[str, ...], weighted: bool = False) -> float | None:
+    """Cohen's kappa; quadratic weights for ordered categories. None when undefined."""
+    n = len(a)
+    if n == 0:
+        return None
+    idx = {c: i for i, c in enumerate(categories)}
+    k = len(categories)
+    weight = (lambda i, j: (i - j) ** 2 / (k - 1) ** 2) if weighted else (lambda i, j: float(i != j))
+    observed = sum(weight(idx[x], idx[y]) for x, y in zip(a, b)) / n
+    pa, pb = Counter(a), Counter(b)
+    expected = sum(pa[x] * pb[y] * weight(idx[x], idx[y]) for x in categories for y in categories) / (n * n)
+    return None if expected == 0 else round(1 - observed / expected, 3)
 
 
 def summarize_ratings(rows: list[dict[str, str]]) -> dict[str, Any]:
-    """rows from hint-review.csv; rating 0 = spoils the solution, 1 = unhelpful, 2 = useful."""
-    rated = [r for r in rows if r.get("rating", "").strip() in RATINGS]
-    counts = {label: sum(r["rating"].strip() == key for r in rated) for key, label in RATINGS.items()}
-    return {"rated": len(rated), "of": len(rows),
-            **{label: _rate(c, len(rated)) for label, c in counts.items()}}
+    """rows from hint-review.csv: a_*, b_* (two independent raters) and final_* (adjudicated)."""
+    out: dict[str, Any] = {"rows": len(rows)}
+    for item, categories in RATING_ITEMS.items():
+        pairs = [(r.get(f"a_{item}", "").strip().lower(), r.get(f"b_{item}", "").strip().lower()) for r in rows]
+        pairs = [(x, y) for x, y in pairs if x in categories and y in categories]
+        final = []
+        for r in rows:
+            f = r.get(f"final_{item}", "").strip().lower()
+            a, b = r.get(f"a_{item}", "").strip().lower(), r.get(f"b_{item}", "").strip().lower()
+            if f in categories:
+                final.append(f)
+            elif a == b and a in categories:
+                final.append(a)
+        out[item] = {
+            "both_rated": len(pairs),
+            "agreement_pct": round(100 * sum(x == y for x, y in pairs) / len(pairs), 1) if pairs else None,
+            "kappa": cohen_kappa([x for x, _ in pairs], [y for _, y in pairs], categories, weighted=item == "helpful"),
+            "final": {c: rate(final.count(c), len(final)) for c in categories},
+            "unresolved": len(rows) - len(final),
+        }
+    return out
+
+
+def summarize_answer_review(records: list[dict], rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Accuracy after a person accepted some answers the matcher marked wrong (answer-review.csv)."""
+    accepted = {r["id"] for r in rows if r.get("accept", "").strip().lower() == "y"}
+    auto = sum(r["correct"] for r in records)
+    return {"auto": rate(auto, len(records)),
+            "after_review": rate(auto + sum(1 for r in records if not r["correct"] and r["id"] in accepted),
+                                 len(records)),
+            "accepted": sorted(accepted)}
