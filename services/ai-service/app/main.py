@@ -15,6 +15,7 @@ from app.errors import AIErrorCode, AIServiceError, error_response, request_id_o
 from app.llm_client import LLMClient, RetryPolicy
 from app.llm_client.gemini import GeminiClient
 from app.llm_client.mock import MockLLMClient
+from app.llm_client.openrouter import OpenRouterClient
 
 log = logging.getLogger("algobloom.ai")
 
@@ -22,6 +23,13 @@ log = logging.getLogger("algobloom.ai")
 def _default_llm(settings: Settings) -> LLMClient:
     if settings.mock_ai:
         return MockLLMClient()
+    if settings.llm_provider == "openrouter":
+        assert settings.openrouter_api_key is not None  # enforced by Settings validation
+        return OpenRouterClient(
+            settings.openrouter_api_key.get_secret_value(),
+            settings.openrouter_model,
+            max_output_tokens=settings.gemini_max_output_tokens,
+        )
     assert settings.gemini_api_key is not None  # enforced by Settings validation
     return GeminiClient(
         settings.gemini_api_key.get_secret_value(),

@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     gemini_max_output_tokens: int | None = Field(default=None, ge=256)
     mock_ai: bool = True
 
+    # Live provider when MOCK_AI=false. openrouter: same models through a paid route.
+    llm_provider: Literal["gemini", "openrouter"] = "gemini"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_model: str = Field(
+        default="google/gemini-3.8-flash", pattern=r"^[a-z0-9][a-z0-9.\-]{0,39}/[A-Za-z0-9][A-Za-z0-9.:\-]{0,63}$"
+    )
+
     # MAX_RETRIES counts retries after the first call: 3 means up to 4 provider calls.
     max_retries: int = Field(default=3, ge=0, le=10)
     base_backoff_ms: int = Field(default=1000, ge=1)
@@ -55,8 +62,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _live_mode_needs_provider_key(self) -> "Settings":
-        if not self.mock_ai and not (self.gemini_api_key and self.gemini_api_key.get_secret_value()):
-            raise ValueError("GEMINI_API_KEY is required when MOCK_AI=false")
+        if self.mock_ai:
+            return self
+        key, name = (
+            (self.openrouter_api_key, "OPENROUTER_API_KEY")
+            if self.llm_provider == "openrouter"
+            else (self.gemini_api_key, "GEMINI_API_KEY")
+        )
+        if not (key and key.get_secret_value()):
+            raise ValueError(f"{name} is required when MOCK_AI=false and LLM_PROVIDER={self.llm_provider}")
         return self
 
 
