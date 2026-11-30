@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "httpx2>=1.0",
     "pytest>=8.3",
+    "pytest-cov>=6.0",
     "pyyaml>=6.0",
 ]
 
@@ -24,3 +25,11 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

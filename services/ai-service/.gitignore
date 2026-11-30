@@ -1,0 +1,4 @@
+# Coverage artifacts (uv run pytest --cov)
+.coverage
+.coverage.*
+htmlcov/
