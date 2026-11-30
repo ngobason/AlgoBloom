@@ -9,7 +9,7 @@ import pytest
 from app.agents import ComplexityAnalyzer
 from app.llm_client import RetryPolicy
 from app.llm_client.mock import _fixture
-from evaluation import checks, run, sandbox, scoring
+from evaluation import checks, programs, run, sandbox, scoring
 from evaluation.bigo import matches
 from tests.conftest import FixedLLM
 
@@ -280,15 +280,22 @@ def test_vs_target_matches_the_case_answers():
 @pytest.mark.skipif(sandbox.docker_available() is not None, reason="sandbox image not available")
 def test_docker_runner_isolates_and_caps(tmp_path):
     runner = sandbox.DockerRunner(tmp_path)
-    flood = tmp_path / "flood.py"
+    flood = runner.workdir / "flood.py"
     flood.write_text("import sys\nsys.stdout.write('x' * (70 * 1024 * 1024))\n")
     flood.chmod(0o644)
     assert runner.run(["python", "-I", runner.path(flood)], b"", 5000).status == "RE"
-    loop = tmp_path / "loop.py"
+    loop = runner.workdir / "loop.py"
     loop.write_text("while True: pass\n")
     loop.chmod(0o644)
     assert runner.run(["python", "-I", runner.path(loop)], b"", 10**9).time_ms == 10_001  # clamped limit
-    net = tmp_path / "net.py"
+    # memory of a worker the program never waits for still counts (cgroup peak)
+    unreaped = runner.compile("#include <bits/stdc++.h>\n#include <unistd.h>\nint main(){ if (fork() == 0) {"
+                              " std::vector<char> v(300 << 20, 1); printf(\"%d\\n\", v[7]); fflush(stdout);"
+                              " sleep(5); } else { usleep(500000); } }\n", "unreaped")
+    assert runner.run([unreaped], b"", 2000).memory_kb > 300 * 1024
+    with pytest.raises(programs.CompileError):  # the binary written to the host is size-capped
+        runner.compile("char big[100 << 20] = {1};\nint main() { return big[5]; }\n", "big")
+    net = runner.workdir / "net.py"
     net.write_text("import socket\nsocket.create_connection(('1.1.1.1', 53), timeout=2)\n")
     net.chmod(0o644)
     assert runner.run(["python", "-I", runner.path(net)], b"", 5000).status == "RE"

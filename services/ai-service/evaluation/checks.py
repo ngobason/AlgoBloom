@@ -55,7 +55,7 @@ def check_problem(problem: dict, request: dict | None, runner_class: type) -> di
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         runner = runner_class(work)
-        generator = work / "generator.py"
+        generator = runner.workdir / "generator.py"
         generator.write_text(problem["generator_code"], encoding="utf-8")
         generator.chmod(0o644)
         gen = [runner.python, "-I", runner.path(generator)]
