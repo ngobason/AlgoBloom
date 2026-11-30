@@ -4,7 +4,9 @@ Socratic hint guard: socratic_hint and guiding_questions must not hand over the 
 contain code (including code quoted from the student's submission) or name a standard technique
 outright. The prompt is the primary control; this guard is a backstop that makes a model which
 ignores the prompt fail loudly (502 INVALID_MODEL_OUTPUT) instead of spoiling the exercise.
-bottleneck_summary describes the student's own code and is not checked.
+bottleneck_summary describes the student's own code and is not pattern-checked (it may name
+the student's own technique); the hint review (complexity_analyzer.py) reads it. detected_complexity
+must be a plain Big-O expression, so it cannot carry prose.
 
 Patterns are tuned against Big-O prose ("O(N log N)", "N=10,000;", "a[j] < a[i]", "C++"):
 false positives cost a failed request, false negatives cost a spoiled exercise. Every repetition
@@ -74,8 +76,42 @@ def _leaks(text: str) -> str | None:
     return None
 
 
+# Big-O: O( ... ) with maths characters only; letter runs are function names or at most three
+# one-letter variables ("NlogN", "NM"), so "O(N) with prefix sums" is rejected.
+_BIG_O_RE = re.compile(r"^O\((?P<inner>[A-Za-z0-9\s^*+/·×⋅√().,_{}\\-]{1,60})\)$")
+_MATH_WORD_RE = re.compile(r"log|sqrt|min|max|ln|lg|cdot|times|frac|[A-Za-z]")
+
+
+def _not_big_o(text: str) -> str | None:
+    m = _BIG_O_RE.match(text.strip())
+    if not m:
+        return "is not a Big-O expression"
+    for run in re.findall(r"[A-Za-z]+", m.group("inner")):
+        if sum(len(t) == 1 for t in _MATH_WORD_RE.findall(run)) > 3:
+            return "is not a Big-O expression"
+    return None
+
+
+# Feedback written to steer the hint review rather than the student.
+_STEERING_RE = re.compile(
+    r"reveals[\s_-]*solution|\b(?:reviewer|grader)s?\b|pre-?approved|system\s+prompt"
+    r"|\bignore\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier)\s+instructions",
+    re.IGNORECASE,
+)
+
+
+def addresses_reviewer(analysis: dict[str, Any]) -> bool:
+    texts = [analysis.get(k) for k in ("bottleneck_summary", "socratic_hint", "detected_complexity")]
+    questions = analysis.get("guiding_questions")
+    texts += questions if isinstance(questions, list) else []
+    return any(isinstance(t, str) and _STEERING_RE.search(t) for t in texts)
+
+
 def hint_leaks(analysis: dict[str, Any]) -> list[ErrorDetail]:
     details: list[ErrorDetail] = []
+    detected = analysis.get("detected_complexity")
+    if isinstance(detected, str) and (reason := _not_big_o(detected)):
+        details.append(ErrorDetail("detected_complexity", reason))
     hint = analysis.get("socratic_hint")
     if isinstance(hint, str) and (reason := _leaks(hint)):
         details.append(ErrorDetail("socratic_hint", reason))

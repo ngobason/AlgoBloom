@@ -3,7 +3,7 @@ from typing import Any
 from app import schemas
 from app.agents import prompts
 from app.agents.base import Agent, invalid_output, output_schema
-from app.agents.guards import hint_leaks
+from app.agents.guards import addresses_reviewer, hint_leaks
 from app.errors import ErrorDetail
 from app.llm_client import LLMClient, LLMRequest, RetryPolicy
 
@@ -24,7 +24,8 @@ REVIEW_REASON = "reveals the solution (hint review)"
 
 
 class ComplexityAnalyzer(Agent):
-    """Analysis, then (when review_hints) a second call that checks the hint gives no method away.
+    """Analysis, then (when review_hints) a second call that checks the feedback the student sees
+    (summary, hint, questions) gives no method away.
 
     A rejected hint is rewritten once; a second rejection is a 502, as for the regex guard. Any
     review failure (provider error, invalid answer) fails the request: an unchecked hint is not
@@ -69,6 +70,8 @@ class ComplexityAnalyzer(Agent):
         return data
 
     async def _reveals(self, request: dict[str, Any], analysis: dict[str, Any], deadline: float) -> bool:
+        if addresses_reviewer(analysis):  # written to steer the review: rejected without asking it
+            return True
         verdict = await self.ask_json(
             LLMRequest(
                 task=REVIEW_TASK,
