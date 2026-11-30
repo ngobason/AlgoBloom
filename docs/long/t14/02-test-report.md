@@ -4,7 +4,7 @@ Ngày: 30/11/2026. Nhánh `feat/w14-long-ai-quality` (chưa push). Lệnh: `cd s
 
 ## 1. Kết quả
 
-**465 passed, 0 failed, 0 skipped** (khoảng 25 s, không gọi mạng): 272 test của service và 193 test của bộ đánh giá (`evaluation/`). `test_fixture_programs.py` và các test đánh giá cần trình biên dịch C++; một test sandbox cần Docker (tự bỏ qua nếu không có). Coverage của `app/`: **98%** (644 statement, 118 branch).
+**465 passed, 0 failed, 0 skipped** (khoảng 40 s, không gọi mạng): 272 test của service và 193 test của bộ đánh giá (`evaluation/`). `test_fixture_programs.py` và các test đánh giá cần trình biên dịch C++; một test sandbox cần Docker (tự bỏ qua nếu không có). Coverage của `app/`: **98%** (644 statement, 118 branch).
 
 | File test | Số test | Kiểm tra |
 |---|---|---|
