@@ -17,12 +17,12 @@
     "model_version"
   ],
   "properties": {
-    "slug": { "type": "string", "minLength": 3 },
-    "title": { "type": "string", "minLength": 3 },
-    "statement_md": { "type": "string", "minLength": 20 },
-    "input_format_md": { "type": "string", "minLength": 10 },
-    "output_format_md": { "type": "string", "minLength": 5 },
-    "constraints_md": { "type": "string", "minLength": 10 },
+    "slug": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "statement_md": { "type": "string", "minLength": 20, "maxLength": 8000 },
+    "input_format_md": { "type": "string", "minLength": 10, "maxLength": 2000 },
+    "output_format_md": { "type": "string", "minLength": 5, "maxLength": 2000 },
+    "constraints_md": { "type": "string", "minLength": 10, "maxLength": 2000 },
     "target_complexity": { "type": "string" },
     "sample_cases": {
       "type": "array",
@@ -52,8 +52,8 @@
         }
       }
     },
-    "generator_code": { "type": "string", "minLength": 20 },
-    "reference_solution_cpp": { "type": "string", "minLength": 20 },
+    "generator_code": { "type": "string", "minLength": 20, "maxLength": 8000 },
+    "reference_solution_cpp": { "type": "string", "minLength": 20, "maxLength": 16000 },
     "model_version": { "type": "string" }
   }
 }

@@ -20,5 +20,5 @@ class ProblemGenerator(Agent):
             )
         )
         data["model_version"] = self.llm.model_version
-        self.check(schemas.GENERATE_RESPONSE, data, schemas.generate_business_rules(data))
+        self.check(schemas.GENERATE_RESPONSE, data, schemas.generate_business_rules)
         return data

@@ -1,6 +1,7 @@
 """Shared steps: call the model with retry, parse JSON, validate against the contract."""
 
 import copy
+from collections.abc import Callable
 import json
 import logging
 from typing import Any
@@ -48,8 +49,16 @@ class Agent:
             raise invalid_output([ErrorDetail("body", "model output is not a JSON object")])
         return data
 
-    def check(self, response_schema_name: str, response: dict[str, Any], extra: list[ErrorDetail]) -> None:
-        details = schemas.validate(response_schema_name, response) + extra
+    def check(
+        self,
+        response_schema_name: str,
+        response: dict[str, Any],
+        rules: Callable[[dict[str, Any]], list[ErrorDetail]] | None = None,
+    ) -> None:
+        """Schema first; extra rules run only on schema-valid (hence length-capped) output."""
+        details = schemas.validate(response_schema_name, response)
+        if not details and rules is not None:
+            details = rules(response)
         if details:
             log.warning("invalid model output task=%s fields=%s", response_schema_name,
                         sorted({d.field for d in details}))

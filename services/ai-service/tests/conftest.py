@@ -33,6 +33,18 @@ ANALYZE_REQUEST = {
 }
 
 
+class FixedLLM:
+    """Answers every request with the same text (stand-in for a model)."""
+
+    model_version = "fixed-test"
+
+    def __init__(self, text: str):
+        self.text = text
+
+    async def complete_json(self, request):
+        return self.text
+
+
 class FakeClock:
     """Monotonic clock advanced only by the fake sleep, so backoff tests run instantly."""
 
