@@ -9,11 +9,11 @@ dependencies = [
     "uvicorn>=0.32",
     "pydantic-settings>=2.6",
     "jsonschema>=4.23",
+    "httpx2>=2.16",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx2>=1.0",
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "pyyaml>=6.0",

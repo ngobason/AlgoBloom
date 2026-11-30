@@ -7,7 +7,7 @@ from typing import Any
 
 from app import schemas
 from app.errors import AIErrorCode, AIServiceError, ErrorDetail
-from app.llm_client import LLMClient, LLMRequest, RetryPolicy, call_with_retry
+from app.llm_client import LLMClient, LLMRequest, ModelOutputError, RetryPolicy, call_with_retry
 
 log = logging.getLogger("algobloom.ai.agents")
 
@@ -36,7 +36,10 @@ class Agent:
 
     async def ask_json(self, request: LLMRequest) -> dict[str, Any]:
         deadline = self.policy.clock() + self.deadline_ms / 1000
-        raw = await call_with_retry(lambda: self.llm.complete_json(request), self.policy, deadline)
+        try:
+            raw = await call_with_retry(lambda: self.llm.complete_json(request), self.policy, deadline)
+        except ModelOutputError as exc:
+            raise invalid_output([ErrorDetail("model_output", str(exc))]) from None
         try:
             data = json.loads(raw)
         except (TypeError, ValueError):
