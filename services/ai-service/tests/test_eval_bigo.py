@@ -36,6 +36,29 @@ from evaluation.bigo import matches, normalize
         ("Roughly O(N^2) comparisons", "n^2"),
         ("O(N log log N)", "nloglogn"),
         ("N^2", "n^2"),
+        ("O(2ⁿ)", "2^n"),
+        ("O(φⁿ)", "phi^n"),
+        ("O(1.618ⁿ)", "1.618^n"),
+        ("O(N⁴)", "n^4"),
+        ("O(n**2)", "n^2"),
+        ("O(2**N)", "2^n"),
+        ("O(log N · N)", "nlogn"),
+        ("O(D*N)", "dn"),
+        ("O(N*D)", "dn"),
+        ("O(Q N)", "nq"),
+        ("O(N·2^N)", "n2^n"),
+        ("O(2^N·N)", "n2^n"),
+        ("\\mathcal{O}(n^2)", "n^2"),
+        ("O (n^2)", "n^2"),
+        ("Theta (n)", "n"),
+        ("O(n\\,\\log n)", "nlogn"),
+        ("O(n~log n)", "nlogn"),
+        ("O(n^(1.5))", "nsqrtn"),
+        ("O(N^{1.5})", "nsqrtn"),
+        ("O(n log(n)^2)", "nlog^2n"),
+        ("O(n (log(n))^2)", "nlog^2n"),
+        ("O(N) + O(Q)", "n+q"),
+        ("O(N sqrt N / log N)", "nsqrtn/logn"),
     ],
 )
 def test_normalize(text, expected):
@@ -46,6 +69,11 @@ def test_matches_uses_the_accepted_list():
     assert matches("O(n^2)", ["O(N^2)", "O(N*Q)"])
     assert matches("O(N Q)", ["O(N^2)", "O(N*Q)"])
     assert not matches("O(N log N)", ["O(N^2)"])
+
+
+def test_lower_bound_never_matches():
+    assert not matches("Ω(N^2)", ["O(N^2)"])
+    assert not matches("Omega(N log N)", ["O(N log N)"])
 
 
 def test_notation_only_not_mathematics():
