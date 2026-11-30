@@ -1,0 +1,137 @@
+{
+  "built_utc": "2026-11-30T13:21:07+00:00",
+  "commit": "4b80f92",
+  "machine": "Darwin 24.0.0 arm64",
+  "compiler": "Apple clang version 16.0.0 (clang-1600.0.26.6)",
+  "python": "3.12.14",
+  "time_limit_ms": 1000,
+  "seeds": "seed = tier number",
+  "cases": {
+    "lis-quadratic": [
+      "AC 3ms",
+      "AC 6ms",
+      "AC 192ms",
+      "TLE 1001ms"
+    ],
+    "lis-nlogn": [
+      "AC 3ms",
+      "AC 7ms",
+      "AC 25ms",
+      "AC 141ms"
+    ],
+    "inv-brute": [
+      "AC 3ms",
+      "AC 8ms",
+      "AC 37ms",
+      "AC 866ms"
+    ],
+    "inv-sorted-insert": [
+      "AC 3ms",
+      "AC 7ms",
+      "AC 25ms",
+      "AC 324ms"
+    ],
+    "inv-merge": [
+      "AC 3ms",
+      "AC 8ms",
+      "AC 29ms",
+      "AC 146ms"
+    ],
+    "rsq-naive": [
+      "AC 3ms",
+      "AC 12ms",
+      "AC 53ms",
+      "AC 654ms"
+    ],
+    "rsq-naive-py": [
+      "AC 18ms",
+      "AC 21ms",
+      "AC 176ms",
+      "TLE 1001ms"
+    ],
+    "rsq-prefix": [
+      "AC 5ms",
+      "AC 10ms",
+      "AC 45ms",
+      "AC 335ms"
+    ],
+    "sub-quadratic": [
+      "AC 3ms",
+      "AC 7ms",
+      "AC 50ms",
+      "TLE 1001ms"
+    ],
+    "sub-two-pointers": [
+      "AC 3ms",
+      "AC 6ms",
+      "AC 20ms",
+      "AC 93ms"
+    ],
+    "sub-binsearch": [
+      "AC 3ms",
+      "AC 7ms",
+      "AC 20ms",
+      "AC 97ms"
+    ],
+    "subset-recursive": [
+      "TLE 1001ms",
+      "TLE 1001ms",
+      "TLE 1001ms",
+      "TLE 1001ms"
+    ],
+    "subset-dp": [
+      "AC 3ms",
+      "AC 6ms",
+      "AC 22ms",
+      "AC 139ms"
+    ],
+    "ng-naive": [
+      "AC 4ms",
+      "AC 8ms",
+      "AC 45ms",
+      "TLE 1001ms"
+    ],
+    "ng-stack": [
+      "AC 6ms",
+      "AC 7ms",
+      "AC 25ms",
+      "AC 143ms"
+    ],
+    "tri-cubic": [
+      "AC 5ms",
+      "AC 26ms",
+      "TLE 1001ms",
+      "TLE 1001ms"
+    ],
+    "tri-quadratic": [
+      "AC 3ms",
+      "AC 9ms",
+      "AC 48ms",
+      "TLE 1001ms"
+    ],
+    "distinct-linear-scan-py": [
+      "AC 31ms",
+      "AC 38ms",
+      "AC 314ms",
+      "TLE 1001ms"
+    ],
+    "distinct-set": [
+      "AC 3ms",
+      "AC 6ms",
+      "AC 27ms",
+      "AC 155ms"
+    ],
+    "primes-trial": [
+      "AC 3ms",
+      "AC 5ms",
+      "AC 5ms",
+      "AC 9ms"
+    ],
+    "stairs-recursive": [
+      "TLE 1001ms",
+      "TLE 1001ms",
+      "TLE 1001ms",
+      "TLE 1001ms"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Inversions",
+  "target_complexity": "O(N log N)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nvector<int> a, tmp;\nlong long solve(int l, int r) {\n    if (r - l <= 1) return 0;\n    int m = (l + r) / 2;\n    long long res = solve(l, m) + solve(m, r);\n    int i = l, j = m, k = l;\n    while (i < m && j < r) {\n        if (a[i] <= a[j]) tmp[k++] = a[i++];\n        else { res += m - i; tmp[k++] = a[j++]; }\n    }\n    while (i < m) tmp[k++] = a[i++];\n    while (j < r) tmp[k++] = a[j++];\n    for (int t = l; t < r; ++t) a[t] = tmp[t];\n    return res;\n}\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    a.resize(n); tmp.resize(n);\n    for (auto& x : a) cin >> x;\n    cout << solve(0, n) << \"\\n\";\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 3,
+      "memory_kb": 1216
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 8,
+      "memory_kb": 1216
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 29,
+      "memory_kb": 1344
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 146,
+      "memory_kb": 2048
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Primes Up To N",
+  "target_complexity": "O(N log log N)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nbool isPrime(int x) {\n    if (x < 2) return false;\n    for (int d = 2; d * d <= x; ++d)\n        if (x % d == 0) return false;\n    return true;\n}\nint main() {\n    int n; cin >> n;\n    int cnt = 0;\n    for (int i = 2; i <= n; ++i)\n        if (isPrime(i)) cnt++;\n    cout << cnt << \"\\n\";\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 3,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 5,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 5,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 9,
+      "memory_kb": 1200
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Subsets With Sum S (values at most 100, S at most 1000)",
+  "target_complexity": "O(N * S)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    const long long MOD = 1000000007;\n    int n, s; cin >> n >> s;\n    vector<long long> f(s + 1, 0);\n    f[0] = 1;\n    for (int i = 0; i < n; ++i) {\n        int x; cin >> x;\n        for (int t = s; t >= x; --t) f[t] = (f[t] + f[t - x]) % MOD;\n    }\n    cout << f[s] << \"\\n\";\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 3,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 6,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 22,
+      "memory_kb": 1200
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 139,
+      "memory_kb": 1232
+    }
+  ]
+}
