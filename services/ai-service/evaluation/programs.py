@@ -8,14 +8,13 @@ Used for team-written evaluation code. Model-written programs (generate-problem 
 through the same functions, but run.py only does that inside the sandbox container.
 """
 
+import atexit
 import os
-import resource
 import shutil
 import signal
 import subprocess
 import tempfile
 import threading
-import time
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -26,31 +25,71 @@ _SHIM_HEADERS = ["algorithm", "array", "bitset", "cassert", "cctype", "chrono", 
                  "iostream", "iterator", "limits", "list", "map", "numeric", "queue", "random", "set", "sstream",
                  "stack", "string", "tuple", "unordered_map", "unordered_set", "utility", "vector"]
 _KILL_GRACE_S = 0.1
-_MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+MAX_TIME_LIMIT_MS = 10_000  # model-chosen limits are clamped to this
+COMPILE_TIMEOUT_S = 120
 
 _LAUNCHER_C = r"""
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/resource.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-/* launcher REPORT_FILE PROGRAM [ARGS...]: run PROGRAM, write "maxrss signal exitcode wall_us". */
+/* launcher [-t MS] [-c CPU_S] [-f BYTES] REPORT PROGRAM [ARGS...]
+   Runs PROGRAM in its own process group with the given limits, kills the group when the wall
+   limit passes or the program ends, and writes "maxrss signal exitcode wall_us timed_out" to
+   REPORT ("-" = stderr; the program's own stderr then goes to /dev/null). */
+static volatile sig_atomic_t expired = 0;
+static void on_alarm(int sig) { (void)sig; expired = 1; }
 int main(int argc, char **argv) {
-    if (argc < 3) return 125;
+    long limit_ms = 0, cpu_s = 0, fsize = 0;
+    int i = 1;
+    for (; i + 1 < argc && argv[i][0] == '-' && argv[i][1] && !argv[i][2]; i += 2) {
+        if (argv[i][1] == 't') limit_ms = atol(argv[i + 1]);
+        else if (argv[i][1] == 'c') cpu_s = atol(argv[i + 1]);
+        else if (argv[i][1] == 'f') fsize = atol(argv[i + 1]);
+        else return 125;
+    }
+    if (argc - i < 2) return 125;
+    const char *report = argv[i];
+    char **cmd = argv + i + 1;
+    int to_stderr = strcmp(report, "-") == 0;
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     pid_t pid = fork();
     if (pid < 0) return 125;
-    if (pid == 0) { execvp(argv[2], argv + 2); _exit(127); }
-    int status; struct rusage ru;
-    if (wait4(pid, &status, 0, &ru) < 0) return 125;
+    if (pid == 0) {
+        setpgid(0, 0);
+        if (cpu_s > 0) { struct rlimit r = {cpu_s, cpu_s + 1}; setrlimit(RLIMIT_CPU, &r); }
+        if (fsize > 0) { struct rlimit r = {fsize, fsize}; setrlimit(RLIMIT_FSIZE, &r); }
+        if (to_stderr) { int fd = open("/dev/null", O_WRONLY); if (fd >= 0) dup2(fd, 2); }
+        execvp(cmd[0], cmd);
+        _exit(127);
+    }
+    setpgid(pid, pid);
+    if (limit_ms > 0) {
+        struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = on_alarm; sigaction(SIGALRM, &sa, 0);
+        struct itimerval it = {{0, 0}, {limit_ms / 1000, (limit_ms % 1000) * 1000}};
+        setitimer(ITIMER_REAL, &it, 0);
+    }
+    int status = 0; struct rusage ru;
+    while (wait4(pid, &status, 0, &ru) < 0) {
+        if (errno != EINTR) return 125;
+        if (expired) kill(-pid, SIGKILL);
+    }
     clock_gettime(CLOCK_MONOTONIC, &t1);
+    kill(-pid, SIGKILL); /* background children of the program do not outlive it */
     long wall_us = (t1.tv_sec - t0.tv_sec) * 1000000L + (t1.tv_nsec - t0.tv_nsec) / 1000;
-    FILE *f = fopen(argv[1], "w");
+    FILE *f = to_stderr ? stderr : fopen(report, "w");
     if (!f) return 125;
-    fprintf(f, "%ld %d %d %ld\n", (long)ru.ru_maxrss, WIFSIGNALED(status) ? WTERMSIG(status) : 0,
-            WIFEXITED(status) ? WEXITSTATUS(status) : -1, wall_us);
+    fprintf(f, "\nREPORT %ld %d %d %ld %d\n", (long)ru.ru_maxrss, WIFSIGNALED(status) ? WTERMSIG(status) : 0,
+            WIFEXITED(status) ? WEXITSTATUS(status) : -1, wall_us, (int)expired);
     fclose(f);
     return 0;
 }
@@ -83,7 +122,9 @@ def compiler_version() -> str:
 
 @cache
 def _scratch() -> Path:
-    return Path(tempfile.mkdtemp(prefix="algobloom-eval-"))
+    path = Path(tempfile.mkdtemp(prefix="algobloom-eval-"))
+    atexit.register(shutil.rmtree, path, ignore_errors=True)
+    return path
 
 
 @cache
@@ -121,19 +162,17 @@ def compile_cpp(source: str, workdir: Path, name: str = "prog", std: str = "c++1
     src.write_text(source, encoding="utf-8")
     binary = workdir / name
     include = ["-I", str(_shim_dir())] if _needs_shim() else []
-    proc = subprocess.run([compiler(), f"-std={std}", "-O2", *include, str(src), "-o", str(binary)],
-                          capture_output=True, text=True, timeout=120, check=False)
+    proc = subprocess.Popen([compiler(), f"-std={std}", "-O2", *include, str(src), "-o", str(binary)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        _, stderr = proc.communicate(timeout=COMPILE_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        _kill_group(proc.pid)  # g++ runs cc1plus as a child; kill both
+        proc.communicate()
+        raise CompileError(f"compilation took longer than {COMPILE_TIMEOUT_S} s") from None
     if proc.returncode != 0:
-        raise CompileError(proc.stderr[-2000:])
+        raise CompileError(stderr[-2000:])
     return binary
-
-
-def _limits(cpu_s: int):
-    def apply() -> None:  # runs between fork and exec: only async-signal-safe-ish setrlimit calls
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s + 1))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (_MAX_OUTPUT_BYTES, _MAX_OUTPUT_BYTES))
-
-    return apply
 
 
 def _kill_group(pid: int) -> None:
@@ -143,24 +182,42 @@ def _kill_group(pid: int) -> None:
         pass
 
 
-def run(cmd: list[str], stdin: bytes, time_limit_ms: int, cwd: Path | None = None) -> RunResult:
-    """Run with a wall-clock limit in a fresh temporary directory (unless cwd is given).
+def launcher_args(time_limit_ms: int) -> list[str]:
+    """Limits for the launcher: wall limit, CPU limit, output file size."""
+    return ["-t", str(time_limit_ms + round(_KILL_GRACE_S * 1000)), "-c", str(time_limit_ms // 1000 + 2),
+            "-f", str(MAX_OUTPUT_BYTES)]
 
-    The whole process group is killed afterwards, so background children do not outlive the run.
-    Output past _MAX_OUTPUT_BYTES makes the run fail (RE); CPU-limit kills count as TLE.
+
+def parse_report(text: str, time_limit_ms: int, stdout: bytes) -> RunResult:
+    """Turn the launcher's REPORT line (the last one) into a RunResult."""
+    lines = [line for line in text.splitlines() if line.startswith("REPORT ")]
+    fields = lines[-1].split()[1:] if lines else []
+    if len(fields) != 5 or not all(f.lstrip("-").isdigit() for f in fields):
+        return RunResult("TLE", time_limit_ms + 1, 0, b"")
+    maxrss, term_signal, exit_code, wall_us, expired = (int(f) for f in fields)
+    memory_kb = maxrss // _rss_unit()
+    if expired or term_signal == signal.SIGXCPU or wall_us > time_limit_ms * 1000:
+        return RunResult("TLE", time_limit_ms + 1, memory_kb, b"")
+    status = "OK" if term_signal == 0 and exit_code == 0 else "RE"
+    return RunResult(status, max(1, round(wall_us / 1000)), memory_kb, stdout)
+
+
+def run(cmd: list[str], stdin: bytes, time_limit_ms: int, cwd: Path | None = None) -> RunResult:
+    """Run on this machine with a wall-clock limit, in a fresh temporary directory by default.
+
+    The launcher kills the program's process group when it ends or runs out of time; a timer
+    here is the backstop. Output past MAX_OUTPUT_BYTES makes the run fail (RE); CPU-limit kills
+    count as TLE. No isolation: only for team-written code and the mock's fixture.
     """
-    limit_s = time_limit_ms / 1000
-    launcher = _launcher()
+    time_limit_ms = min(time_limit_ms, 60_000)
     with tempfile.TemporaryDirectory() as tmp:
         in_path, out_path, report = Path(tmp, "in"), Path(tmp, "out"), Path(tmp, "report")
         in_path.write_bytes(stdin)
         with in_path.open("rb") as fin, out_path.open("wb") as fout:
-            start = time.perf_counter()
-            proc = subprocess.Popen([str(launcher), str(report), *cmd], stdin=fin, stdout=fout,
-                                    stderr=subprocess.DEVNULL, cwd=cwd or tmp, start_new_session=True,
-                                    env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LC_ALL": "C"},
-                                    preexec_fn=_limits(int(limit_s) + 2))
-            timer = threading.Timer(limit_s + _KILL_GRACE_S, _kill_group, args=(proc.pid,))
+            proc = subprocess.Popen([str(_launcher()), *launcher_args(time_limit_ms), str(report), *cmd],
+                                    stdin=fin, stdout=fout, stderr=subprocess.DEVNULL, cwd=cwd or tmp,
+                                    start_new_session=True, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LC_ALL": "C"})
+            timer = threading.Timer(time_limit_ms / 1000 + 2, _kill_group, args=(proc.pid,))
             timer.start()
             try:
                 proc.wait()
@@ -171,16 +228,8 @@ def run(cmd: list[str], stdin: bytes, time_limit_ms: int, cwd: Path | None = Non
             finally:
                 timer.cancel()
                 _kill_group(proc.pid)
-            elapsed = time.perf_counter() - start
-        fields = report.read_text().split() if report.exists() else []
-        if len(fields) != 4 or elapsed > limit_s:
-            return RunResult("TLE", time_limit_ms + 1, int(fields[0]) // _rss_unit() if fields else 0, b"")
-        maxrss, term_signal, exit_code, wall_us = (int(f) for f in fields)
-        memory_kb = maxrss // _rss_unit()
-        if term_signal == signal.SIGXCPU or wall_us > time_limit_ms * 1000:
-            return RunResult("TLE", time_limit_ms + 1, memory_kb, b"")
-        status = "OK" if term_signal == 0 and exit_code == 0 else "RE"
-        return RunResult(status, max(1, round(wall_us / 1000)), memory_kb, out_path.read_bytes())
+        text = report.read_text() if report.exists() else ""
+        return parse_report(text, time_limit_ms, out_path.read_bytes())
 
 
 def _rss_unit() -> int:

@@ -97,3 +97,22 @@ def test_build_info_records_provenance(case):
     info = json.loads((build_analyze.HERE / "build_info.json").read_text(encoding="utf-8"))["cases"][case["id"]]
     assert info["time_limit_ms"] == PROBLEMS[case["problem"]]["time_limit_ms"]
     assert info["sha256"]["solution"] == build_analyze._sha256(build_analyze.HERE / "solutions" / case["solution"])
+
+
+def test_parse_report_uses_the_last_report_line():
+    text = "REPORT 1 0 0 5000 0\nnoise\nREPORT 2048 0 0 12000 0\n"
+    result = programs.parse_report(text, 1000, b"out")
+    assert result.status == "OK" and result.time_ms == 12 and result.stdout == b"out"
+
+
+@pytest.mark.parametrize(("text", "status"), [("", "TLE"), ("REPORT x y", "TLE"), ("REPORT 1 0 0 900 1", "TLE"),
+                                              ("REPORT 1 24 -1 900 0", "TLE"), ("REPORT 1 11 -1 900 0", "RE"),
+                                              ("REPORT 1 0 3 900 0", "RE")])
+def test_parse_report_statuses(text, status):
+    assert programs.parse_report(text, 1000, b"").status == status
+
+
+def test_compile_timeout_is_a_compile_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(programs, "COMPILE_TIMEOUT_S", 0.001)
+    with pytest.raises(programs.CompileError):
+        programs.compile_cpp("#include <bits/stdc++.h>\nint main() {}\n", tmp_path)
