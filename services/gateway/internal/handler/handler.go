@@ -11,15 +11,17 @@ type APIHandler struct {
 	users                  UserRepository
 	tokens                 *auth.TokenManager
 	refreshStore           auth.RefreshStore
+	queries                QueryService
 	problemGenerateHandler http.Handler
 }
 
-// NewAPIHandler constructs an APIHandler with required auth dependencies.
-func NewAPIHandler(users UserRepository, tokens *auth.TokenManager, refreshStore auth.RefreshStore) *APIHandler {
+// NewAPIHandler constructs an APIHandler with required auth and query dependencies.
+func NewAPIHandler(users UserRepository, tokens *auth.TokenManager, refreshStore auth.RefreshStore, queries QueryService) *APIHandler {
 	return &APIHandler{
 		users:        users,
 		tokens:       tokens,
 		refreshStore: refreshStore,
+		queries:      queries,
 	}
 }
 
@@ -38,6 +40,15 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/refresh", h.handleRefresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 	mux.Handle("GET /api/v1/auth/me", requireAuth(http.HandlerFunc(h.handleMe)))
+
+	if h.queries != nil {
+		mux.HandleFunc("GET /api/v1/tags", h.handleListTags)
+		mux.Handle("GET /api/v1/students/{studentId}/weaknesses", requireAuth(http.HandlerFunc(h.handleGetStudentWeaknesses)))
+		mux.Handle("GET /api/v1/problems", requireAuth(http.HandlerFunc(h.handleListProblems)))
+		mux.Handle("GET /api/v1/problems/{problemId}", requireAuth(http.HandlerFunc(h.handleGetProblemByID)))
+		mux.Handle("GET /api/v1/submissions", requireAuth(http.HandlerFunc(h.handleListSubmissions)))
+		mux.Handle("GET /api/v1/submissions/{submissionId}", requireAuth(http.HandlerFunc(h.handleGetSubmissionByID)))
+	}
 
 	genHandler := h.problemGenerateHandler
 	if genHandler == nil {
