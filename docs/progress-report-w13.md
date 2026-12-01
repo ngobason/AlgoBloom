@@ -29,7 +29,7 @@
 ## 3. Công việc chưa hoàn thành (Incomplete Items)
 
 1. **Nam (`#9`, `#10` — Judge Redis Streams Workers):** Đã kiểm chứng xong lõi `cptbox` ở `#8`, chưa hoàn thiện 2 Go consumer đọc `verify_jobs` (`:rw`) và `judge_jobs` (`:ro`) để chấm tự động đầu-cuối trong Tuần 13 → chuyển sang ưu tiên số 1 đầu Tuần 14.
-2. **Long (`#12` — Live Gemini Integration):** Đang triển khai và đo benchmark trên nhánh `feat/w14-long-ai-quality`, chưa merge vào `main`; chưa có cặp output live (đã lọc secret) và kiểm thử prompt injection trên model thật.
+2. **Long (`#12` — Live AI Integration):** Đã chạy model thật trên nhánh `feat/w14-long-ai-quality` (đã push, **chưa merge vào `main`**): Gemini API (`gemini-3.8-flash`), chỉ dùng bài do nhóm viết. Kết quả: Big-O 27/27 đúng; cờ lộ gợi ý 5/17 → 0/17 sau khi thêm lần kiểm duyệt gợi ý; sinh đề 9/10 qua đủ 7 kiểm tra; 3 ca prompt injection đều đúng schema, không trả code (`services/ai-service/evaluation/results/`). Còn mở: merge vào `main`, hai người chấm gợi ý (cờ tự động chỉ là cận dưới).
 3. **Khánh (`#7` follow-up — Discussion `#43`):** Đã chốt bổ sung `Jobs-as-Outbox` reconciler (`N=5–10` retries cho khoảng hở `COMMIT`→`XADD`) và điều chỉnh timeout/background goroutine cho live Gemini ở PR tiếp theo.
 
 ---
@@ -37,8 +37,8 @@
 ## 4. Khó khăn, Rủi ro & Vấn đề cần lưu ý (Blockers & Risks)
 
 1. **Giới hạn trình biên dịch trong `dmoj/judge-small:latest` (Nam):** Image cơ sở dùng Debian 8 với `g++ 4.9.2` (hỗ trợ tối đa `-std=c++14`, không có C++17/20) và Python 3.4.2 → giải pháp Tuần 14: giữ cờ tương thích `CPP14` cho bài kiểm thử hoặc build thêm tầng `g++` mới hơn trong `services/judge-worker/Dockerfile`.
-2. **Độ trễ thực tế của Live Gemini Free Tier (Long & Khánh):** Đo đạc sơ bộ từ nhánh thử nghiệm của Long cho thấy `generate-problem` có p95 ~250s và `analyze` max ~46s, vượt timeout HTTP `30s` hiện tại của Gateway → Tuần 14 cần chuyển `GenerateProblem` sang goroutine nền ngay sau khi trả `202` và nâng timeout lên `60s`/`320s`.
-3. **Chính sách dữ liệu Free Tier:** Cần rà soát điều khoản huấn luyện dữ liệu của Gemini Free Tier trước khi chạy demo với mã nguồn thật (theo checklist `#12`).
+2. **Độ trễ thực tế khi gọi model thật (Long & Khánh):** Bộ đánh giá trên nhánh của Long (Gemini API, `gemini-3.8-flash`, một request mỗi lần) cho thấy `generate-problem` có p95 ~250s và `analyze` p95 ~30s, max ~46s, vượt timeout HTTP `30s` hiện tại của Gateway → Tuần 14 cần chuyển `GenerateProblem` sang goroutine nền ngay sau khi trả `202` và nâng timeout lên `60s`/`320s`.
+3. **Chính sách dữ liệu Gemini API (Long, đã rà soát 30/11):** Không gửi code thật của học sinh khi chạy thử; các lần chạy live chỉ dùng bài do nhóm viết, không chứa thông tin cá nhân.
 
 ---
 
@@ -49,6 +49,6 @@ Mục tiêu Tuần 14: **Hoàn thiện MVP End-to-End 100%** (UI React → Go Ga
 | Thành viên | Issue / Phạm vi Tuần 14 | Công việc trọng tâm & Tiêu chí hoàn thành |
 | :--- | :--- | :--- |
 | **Nam** | `#9`, `#10` | Hoàn thiện 2 Go Redis Streams workers (`verify_jobs` `:rw` & `judge_jobs` `:ro`) bọc `cptbox`; chạy demo chấm thật bài `AC` `O(N log N)` và `TLE` `O(N^2)` 4 tầng tự động cập nhật DB. |
-| **Long** | `#12` | Merge live Gemini client (`MOCK_AI=false`) với structured JSON Schema, gửi key qua header `x-goog-api-key`, kiểm thử prompt injection và lưu cặp evidence live đã lọc secret. |
+| **Long** | `#12` | Merge nhánh live AI vào `main` (client Gemini API, kiểm duyệt gợi ý, bộ đánh giá, 544 test); chốt deadline AI với timeout của Gateway; chạy E2E với model thật sau khi Gateway chuyển sinh đề sang chạy nền; hai người chấm gợi ý trong `hint-review.csv`. |
 | **Khánh** | `#7` hardening (Discussion `#43`) | Bổ sung Jobs-as-Outbox `PENDING` reconciler (`N=5–10`), tách `GenerateProblem` chạy nền sau `202`, nâng AI timeout `60s`/`320s`, map `503` + `Retry-After` và thêm Redis cache invalidation cho `/weaknesses`. |
 | **Sơn** | Integration & `#32` → W14 | Nối React SPA vào live Gateway `:8000` (CORS, JWT refresh rotation, polling `GET /jobs/{id}`, Big-O Hint Drawer live) và cập nhật bộ slide/báo cáo Review Tuần 14. |
