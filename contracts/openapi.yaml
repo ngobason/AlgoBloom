@@ -280,6 +280,8 @@ paths:
                     tle_count: 2
                     wa_count: 1
                     mastery_score: 0.4
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -456,6 +458,8 @@ paths:
                 updated_at: '2026-11-24T08:31:12Z'
         '304':
           description: Not Modified (client ETag matches current problem version)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -720,6 +724,8 @@ paths:
                 judged_at: '2026-11-24T09:00:07Z'
         '304':
           description: Not Modified (client ETag matches current submission version)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
