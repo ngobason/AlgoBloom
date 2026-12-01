@@ -75,6 +75,39 @@
           }
         },
         {
+          "name": "POST /api/v1/auth/login (Student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns access_token and STUDENT role', () => {",
+                  "  pm.expect(body.access_token).to.be.a('string');",
+                  "  pm.expect(body.user.role).to.be.oneOf(['TEACHER', 'STUDENT']);",
+                  "});",
+                  "if (body.access_token) pm.collectionVariables.set('student_token', body.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student.minh@algobloom.edu.vn\",\n  \"password\": \"StrongPassword123!\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
           "name": "GET /api/v1/tags",
           "event": [
             {
@@ -211,7 +244,9 @@
                   "pm.test('Returns job_id and submission_id', () => {",
                   "  pm.expect(body.job_id).to.be.a('string');",
                   "  pm.expect(body.submission_id).to.be.a('string');",
-                  "});"
+                  "});",
+                  "if (body.submission_id) pm.collectionVariables.set('submission_id', body.submission_id);",
+                  "if (body.job_id) pm.collectionVariables.set('judge_job_id', body.job_id);"
                 ]
               }
             }
