@@ -5,7 +5,7 @@ Owner: **Long** (AI Pedagogical Service)
 ## Architectural Role
 - **Internal-Only Service:** Not exposed to the public internet or Frontend SPA. Only `services/gateway` calls this service over the internal Docker network.
 - **Authentication:** Every `/internal/ai/*` request MUST include `X-Internal-API-Key: <INTERNAL_API_KEY>`. Missing or invalid keys MUST return `401 Unauthorized` without calling the model provider. `GET /health` is an unauthenticated liveness probe that exposes no configuration or secrets, so Docker healthchecks do not need the key.
-- **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, listed as stable in the Gemini docs on 2026-11-30). With `MOCK_AI=false` the service calls Gemini `generateContent` over REST with `responseJsonSchema` structured output; the key travels only in the `x-goog-api-key` header. First live calls on 2026-11-30: the key and structured output work (`gemini-2.5-flash`, `gemini-3.5-flash-lite`); `gemini-3.8-flash` answered `503` (overloaded) on the Free Tier.
+- **Model:** set by `GEMINI_MODEL` (default `gemini-3.8-flash`, listed as stable in the Gemini docs on 2026-11-30). With `MOCK_AI=false` the service calls Gemini `generateContent` over REST with `responseJsonSchema` structured output; the key travels only in the `x-goog-api-key` header. First live calls on 2026-11-30: the key and structured output work (`gemini-2.5-flash`, `gemini-3.5-flash-lite`); `gemini-3.8-flash` answered 403/429/503 on the Free Tier, so the 3.8 runs use OpenRouter. Recorded runs: [`evaluation/results/`](evaluation/results/README.md).
 - **Second provider:** `LLM_PROVIDER=openrouter` with `OPENROUTER_API_KEY` sends the same prompts and schema to `OPENROUTER_MODEL` (default `google/gemini-3.8-flash`) through OpenRouter's paid route (`app/llm_client/openrouter.py`): Bearer key header, `response_format: json_schema`, and only upstreams that honour the schema and do not store prompts (`provider.require_parameters`, `data_collection: deny`).
 - **Resilience:**
   - Exponential backoff with jitter on upstream `429`, transient `5xx` and connection errors.
@@ -65,7 +65,7 @@ Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` 
 ```bash
 cd services/ai-service
 uv sync                                   # Python 3.12 + locked dependencies (dev included)
-uv run pytest -q                          # 514 tests, offline (incl. contract tests vs openapi.yaml; one sandbox test needs Docker)
+uv run pytest -q                          # 544 tests, offline (incl. contract tests vs openapi.yaml; one sandbox test needs Docker)
 uv run pytest -q --cov                    # + line/branch coverage of app/
 cp .env.example .env                      # then set INTERNAL_API_KEY (and GEMINI_API_KEY or LLM_PROVIDER=openrouter + OPENROUTER_API_KEY, with MOCK_AI=false, for live)
 uv run uvicorn app.main:app --port 8001   # GET http://localhost:8001/health
