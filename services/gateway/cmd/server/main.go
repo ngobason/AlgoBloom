@@ -16,6 +16,7 @@ import (
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/auth"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/handler"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
+	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/service"
 )
 
 type healthResponse struct {
@@ -81,8 +82,9 @@ func main() {
 	}
 
 	store := repo.NewStore(pool)
+	orch := service.NewOrchestrator(store)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
-	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore)
+	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", makeHealthHandler(store, redisClient))

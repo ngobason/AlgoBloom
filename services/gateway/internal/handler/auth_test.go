@@ -107,7 +107,7 @@ func newTestEnv(t *testing.T, problemHandler http.Handler) *testEnv {
 
 	users := newMemoryUserRepo()
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
-	h := handler.NewAPIHandler(users, tokens, refreshStore)
+	h := handler.NewAPIHandler(users, tokens, refreshStore, nil)
 	if problemHandler != nil {
 		h.SetProblemGenerateHandler(problemHandler)
 	}
