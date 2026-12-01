@@ -1,0 +1,438 @@
+openapi: 3.1.0
+info:
+  title: AlgoBloom AI Pedagogical Service (internal)
+  version: 0.1.0-w12
+  summary: Internal contract between Core Gateway and the AI Service.
+  description: |
+    Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
+    (`services/gateway`) over the internal Docker network; the browser never calls this API.
+
+    - Request/response bodies are defined by the JSON Schemas in `./schemas/` (single source of truth).
+    - Every `/internal/ai/*` call requires `X-Internal-API-Key`. `GET /health` is an unauthenticated
+      liveness probe that exposes no configuration or secrets.
+    - The service is stateless: job state, PostgreSQL and the `ai_cache` lookup belong to Gateway.
+    - Response examples below are **mock fixtures** (`model_version: mock-fixture-v1`), not live model
+      output. Live-provider evidence is tracked in issue #12.
+servers:
+  - url: http://localhost:4011
+    description: 'Prism mock: npx @stoplight/prism-cli@5 mock services/ai-service/openapi.yaml -p 4011'
+  - url: http://ai-service:8001
+    description: Internal Docker network, reachable only from Gateway (Week 13+)
+security:
+  - InternalApiKey: []
+tags:
+  - name: Generation
+    description: Teacher intent-driven problem generation
+  - name: Analysis
+    description: Empirical Big-O diagnosis and Socratic hint
+  - name: Ops
+    description: Liveness probe
+
+paths:
+  /health:
+    get:
+      tags: [Ops]
+      summary: Liveness probe (no API key required)
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Service process is up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                service: algobloom-ai-service
+                mock_ai: true
+
+  /internal/ai/generate-problem:
+    post:
+      tags: [Generation]
+      summary: Generate a candidate problem, 4-tier generator and C++ reference
+      description: |
+        Returns a **candidate** only. Gateway must still send it to the Judge (`verify_jobs`) before
+        the problem can be published. Output is validated against the response JSON Schema and the
+        extra business rules (tiers 1..4 with max_n 100/1000/10000/100000, points summing to 100)
+        before it is returned; invalid model output is never returned as `200`.
+      operationId: generateProblem
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/generate-problem.request.schema.json'
+            example:
+              tags: [dp, binary-search]
+              difficulty: 1600
+              time_limit_ms: 2000
+              memory_limit_mb: 256
+              student_weakness_context:
+                weak_tags: [dp]
+                recommended_difficulty: 1600
+      responses:
+        '200':
+          description: Candidate problem that passed schema and business-rule validation
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/generate-problem.response.schema.json'
+              example:
+                slug: trimming-the-garden
+                title: Trimming the Garden
+                statement_md: |
+                  A row of N plants has heights h_1, h_2, ..., h_N. You may remove any plants you like.
+                  After removal, the remaining plants (in their original order) must have strictly
+                  increasing heights. Find the minimum number of plants to remove.
+                input_format_md: |
+                  The first line contains N. The second line contains N integers h_1 ... h_N.
+                output_format_md: Print one integer, the minimum number of removed plants.
+                constraints_md: |
+                  1 <= N <= 100000, 1 <= h_i <= 10^9.
+                target_complexity: O(N log N)
+                sample_cases:
+                  - input: "6\n3 1 4 1 5 9\n"
+                    output: "2\n"
+                    explanation: Keep 1 4 5 9 (or 3 4 5 9); two plants are removed.
+                  - input: "5\n5 4 3 2 1\n"
+                    output: "4\n"
+                subtask_tiers:
+                  - { tier: 1, max_n: 100, points: 20, time_limit_ms: 2000 }
+                  - { tier: 2, max_n: 1000, points: 20, time_limit_ms: 2000 }
+                  - { tier: 3, max_n: 10000, points: 30, time_limit_ms: 2000 }
+                  - { tier: 4, max_n: 100000, points: 30, time_limit_ms: 2000 }
+                generator_code: |
+                  import random
+                  import sys
+
+                  def main() -> None:
+                      n, seed = int(sys.argv[1]), int(sys.argv[2])
+                      rng = random.Random(seed)
+                      print(n)
+                      print(" ".join(str(rng.randint(1, 10**9)) for _ in range(n)))
+
+                  if __name__ == "__main__":
+                      main()
+                reference_solution_cpp: |
+                  #include <bits/stdc++.h>
+                  using namespace std;
+                  int main() {
+                      int n;
+                      if (!(cin >> n)) return 0;
+                      vector<long long> tails;
+                      for (int i = 0; i < n; ++i) {
+                          long long x; cin >> x;
+                          auto it = lower_bound(tails.begin(), tails.end(), x);
+                          if (it == tails.end()) tails.push_back(x); else *it = x;
+                      }
+                      cout << n - (long long)tails.size() << "\n";
+                  }
+                model_version: mock-fixture-v1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/GenerateUnprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/InvalidModelOutput'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /internal/ai/analyze-complexity:
+    post:
+      tags: [Analysis]
+      summary: Diagnose empirical Big-O and return a non-spoiler Socratic hint
+      description: |
+        Gateway calls this only on an explicit student request, after its own checks (submission is
+        judged and not `CE`/`IE`, and `ai_cache` missed). Timings of `TLE` tiers are treated as lower
+        bounds, not completion times. The hint must not contain solution code.
+      operationId: analyzeComplexity
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/analyze-complexity.request.schema.json'
+            example:
+              problem_title: Longest Increasing Subsequence
+              target_complexity: O(N log N)
+              language: cpp20
+              source_code: |
+                #include <bits/stdc++.h>
+                using namespace std;
+                int main() {
+                    int n; cin >> n;
+                    vector<int> a(n), dp(n, 1);
+                    for (int i = 0; i < n; ++i) cin >> a[i];
+                    int ans = 0;
+                    for (int i = 0; i < n; ++i) {
+                        for (int j = 0; j < i; ++j)
+                            if (a[j] < a[i]) dp[i] = max(dp[i], dp[j] + 1);
+                        ans = max(ans, dp[i]);
+                    }
+                    cout << ans << "\n";
+                }
+              verdict: TLE
+              subtask_timings:
+                - { tier: 1, max_n: 100, status: AC, time_ms: 4, memory_kb: 3200 }
+                - { tier: 2, max_n: 1000, status: AC, time_ms: 48, memory_kb: 3456 }
+                - { tier: 3, max_n: 10000, status: TLE, time_ms: 2001, memory_kb: 4096 }
+                - { tier: 4, max_n: 100000, status: TLE, time_ms: 2001, memory_kb: 4096 }
+      responses:
+        '200':
+          description: Diagnosis and Socratic hint that passed schema validation
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/analyze-complexity.response.schema.json'
+              example:
+                detected_complexity: O(N^2)
+                target_complexity: O(N log N)
+                bottleneck_summary: >
+                  The nested loop over j < i performs about N^2 / 2 comparisons. Small-N timings are
+                  dominated by startup and I/O; at N=10,000 the run hit the 2000ms limit, so runtime grew
+                  at least ~40x from N=1,000, consistent with O(N^2).
+                socratic_hint: >
+                  For every i, your inner loop re-scans all earlier positions. Among increasing
+                  subsequences of the same length, is one well-chosen value per length enough to decide
+                  what can be extended later?
+                guiding_questions:
+                  - What work does the inner loop over j repeat that earlier iterations already did?
+                  - Among increasing subsequences of equal length, which one is the most useful to keep?
+                  - If you kept one value per length, in what order would those values appear?
+                model_version: mock-fixture-v1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/InvalidModelOutput'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+components:
+  securitySchemes:
+    InternalApiKey:
+      type: apiKey
+      in: header
+      name: X-Internal-API-Key
+      description: Shared secret between Gateway and AI Service (`INTERNAL_API_KEY`). Never logged.
+
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Correlation ID forwarded by Gateway; echoed as `error.request_id` and in logs.
+      schema:
+        type: string
+        maxLength: 128
+      example: req-9a8b7c6d-2001
+
+  headers:
+    RetryAfter:
+      description: Seconds Gateway should wait before retrying (only for retryable errors)
+      schema:
+        type: integer
+        minimum: 1
+      example: 15
+
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, service, mock_ai]
+      properties:
+        status:
+          type: string
+          const: ok
+        service:
+          type: string
+          const: algobloom-ai-service
+        mock_ai:
+          type: boolean
+
+    AIErrorCode:
+      type: string
+      enum:
+        - UNAUTHORIZED
+        - VALIDATION_ERROR
+        - UNSATISFIABLE_REQUEST
+        - UPSTREAM_RATE_LIMITED
+        - UPSTREAM_UNAVAILABLE
+        - UPSTREAM_TIMEOUT
+        - INVALID_MODEL_OUTPUT
+        - INTERNAL_ERROR
+
+    AIErrorResponse:
+      description: Same envelope as the public Gateway `ErrorResponse`, plus `retryable`.
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, request_id, retryable]
+          properties:
+            code:
+              $ref: '#/components/schemas/AIErrorCode'
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, reason]
+                properties:
+                  field:
+                    type: string
+                  reason:
+                    type: string
+            request_id:
+              type: string
+            retryable:
+              type: boolean
+              description: Whether Gateway may retry the same request later
+
+  responses:
+    Unauthorized:
+      description: Missing or wrong `X-Internal-API-Key`; the model provider is not called
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Missing or invalid internal API key.
+              details: []
+              request_id: req-9a8b7c6d-2001
+              retryable: false
+    ValidationError:
+      description: Request body does not match the request JSON Schema
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request body failed schema validation.
+              details:
+                - field: subtask_timings
+                  reason: must contain at least 1 item
+              request_id: req-9a8b7c6d-2002
+              retryable: false
+    GenerateUnprocessable:
+      description: |
+        `VALIDATION_ERROR` when the body does not match the schema; `UNSATISFIABLE_REQUEST` when the
+        model reports it cannot honour the tag/difficulty/limit combination without changing it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          examples:
+            validation:
+              summary: Schema validation failed
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request body failed schema validation.
+                  details:
+                    - field: difficulty
+                      reason: must be between 800 and 3500
+                  request_id: req-9a8b7c6d-2003
+                  retryable: false
+            unsatisfiable:
+              summary: Requested combination cannot be honoured
+              value:
+                error:
+                  code: UNSATISFIABLE_REQUEST
+                  message: Tags flows, geometry, strings and dp cannot be combined at difficulty 800.
+                  details:
+                    - field: tags
+                      reason: combination exceeds the requested difficulty
+                  request_id: req-9a8b7c6d-2004
+                  retryable: false
+    InvalidModelOutput:
+      description: Model output was not valid JSON, failed the response schema, or broke a business rule
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: INVALID_MODEL_OUTPUT
+              message: Model output failed response validation.
+              details:
+                - field: subtask_tiers
+                  reason: points must sum to 100
+              request_id: req-9a8b7c6d-2005
+              retryable: true
+    UpstreamUnavailable:
+      description: Provider kept returning 429/503 until `MAX_RETRIES` was exhausted
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          examples:
+            rateLimited:
+              summary: Provider quota exhausted (429)
+              value:
+                error:
+                  code: UPSTREAM_RATE_LIMITED
+                  message: Model provider rate limit persisted after 3 retries.
+                  details:
+                    - field: retry_after_seconds
+                      reason: '15'
+                  request_id: req-9a8b7c6d-2006
+                  retryable: true
+            unavailable:
+              summary: Provider unavailable (503)
+              value:
+                error:
+                  code: UPSTREAM_UNAVAILABLE
+                  message: Model provider unavailable after 3 retries.
+                  details: []
+                  request_id: req-9a8b7c6d-2007
+                  retryable: true
+    UpstreamTimeout:
+      description: Total request deadline reached before the provider answered
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: UPSTREAM_TIMEOUT
+              message: Model provider did not answer within the request deadline.
+              details: []
+              request_id: req-9a8b7c6d-2008
+              retryable: true
+    InternalError:
+      description: Unexpected error inside the AI Service
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: An unexpected internal error occurred.
+              details: []
+              request_id: req-9a8b7c6d-2009
+              retryable: false

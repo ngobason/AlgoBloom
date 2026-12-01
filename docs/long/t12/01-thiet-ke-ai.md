@@ -53,7 +53,7 @@ AI Service không ghi PostgreSQL và không nhận vai trò chấm mã. Response
 | POST `/internal/ai/analyze-complexity` | problem_title, target_complexity, language, source_code, verdict, subtask_timings | detected_complexity, target_complexity, bottleneck_summary, socratic_hint, guiding_questions, model_version |
 | GET `/health` | Không có body | status, service, mock_ai |
 
-Hai POST dùng `Content-Type: application/json` và `X-Internal-API-Key`. Đề xuất bảo vệ `/health` bằng cùng header để khớp README hiện có; chốt healthcheck với người cấu hình Compose trước T13. Không đưa key vào URL.
+Hai POST dùng `Content-Type: application/json` và `X-Internal-API-Key`. Đề xuất chốt: `/health` **không** yêu cầu key, chỉ trả status/service/mock_ai và không lộ cấu hình, để healthcheck Docker không cần giữ secret; chờ Nam (Compose) và Khánh xác nhận. Không đưa key vào URL. Hợp đồng đầy đủ, gồm cả các response lỗi, nằm trong [`services/ai-service/openapi.yaml`](../../../services/ai-service/openapi.yaml).
 
 Giới hạn request theo schema hiện tại: 1–4 tags, difficulty 800–3500, time limit 500–10000 ms và memory 64–1024 MB. Language phân tích: cpp17/cpp20/python3. Guiding questions: 1–4 câu.
 
@@ -74,13 +74,28 @@ Phân tích timings phải xét trường hợp TLE là quan sát bị chặn b�
 | Model trả JSON/schema sai | Không chuyển response lỗi thành candidate thành công |
 | Hết retry | Dừng, báo lỗi rõ ràng để Gateway xử lý job |
 
-Không retry lỗi input/auth. Đề xuất hiểu MAX_RETRIES là số lần gọi lại sau lần đầu; chốt rõ trong README và tests T13. Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline.
+Không retry lỗi input/auth. `MAX_RETRIES` là số lần gọi lại **sau** lần đầu (`3` nghĩa là tối đa 4 lần gọi provider). Mỗi request có tổng deadline: `ANALYZE_DEADLINE_MS=25000` vì `/analyze` là lời gọi đồng bộ của API public, và `GENERATE_DEADLINE_MS=90000` vì sinh đề chạy trong job bất đồng bộ. Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline. Output sai schema không được hỏi lại model ở P0, để tiết kiệm quota.
 
-Mã lỗi nội bộ cho timeout/invalid output/upstream và mapping sang job/public error cần chốt với Khánh. Không mặc định các lỗi provider trùng mã public OpenAPI. Phần thiết kế này chưa thay đổi error contract hiện hành.
+Mã lỗi nội bộ đề xuất: `UNAUTHORIZED` (401), `VALIDATION_ERROR` / `UNSATISFIABLE_REQUEST` (422), `INVALID_MODEL_OUTPUT` (502), `UPSTREAM_RATE_LIMITED` / `UPSTREAM_UNAVAILABLE` (503 kèm Retry-After), `UPSTREAM_TIMEOUT` (504) và `INTERNAL_ERROR` (500). Envelope giống `ErrorResponse` public, có thêm `retryable`. Bảng mapping sang job/public error nằm trong [README AI Service](../../../services/ai-service/README.md) và chờ Khánh xác nhận. Phần này không thay đổi error contract public hiện hành.
 
 ## 8. Các điểm cần review
-1. Chấp nhận FastAPI và cách khóa môi trường T13.
-2. Xác thực `/health` và cách healthcheck lấy key an toàn.
-3. Error mapping, retry semantics, timeout và request-size limits.
+1. ~~Chấp nhận FastAPI~~ (đã chốt, PR #23); cách khóa môi trường làm trong #11.
+2. Xác nhận `/health` không cần key (đề xuất ở mục 5).
+3. Xác nhận error mapping, retry semantics và deadline (đề xuất ở mục 7); request-size limits vẫn còn mở.
 4. Model ID/quota thật và chính sách fallback có nhãn.
-5. Hợp đồng metadata/log correlation không làm đổi API public.
+5. Log correlation: đề xuất header tùy chọn `X-Request-ID` trong hợp đồng nội bộ, không đổi API public.
+
+## 9. Rủi ro đã biết và phương án xử lý
+Rút ra từ việc rà soát các tình huống khó trên hợp đồng hiện tại (`contracts/openapi.yaml`, `contracts/redis-schemas.json`, `001_init.sql`). Mục này chỉ là đề xuất; không có mục nào được ghi là đã hiện thực.
+
+| # | Rủi ro | Ảnh hưởng | Phương án đề xuất | Phụ trách | Mốc |
+|---|---|---|---|---|---|
+| R1 | Reference C++ do AI sinh bị sai (ví dụ tràn `int`) nhưng vẫn chạy kịp thời gian | Judge lấy output của reference làm đáp án, nên học sinh làm đúng lại bị WA | `verify_jobs` hiện không gửi `sample_cases`. Đề xuất thêm trường này để Judge đối chiếu output của reference với ví dụ trong đề (P0); oracle brute force độc lập trên N nhỏ ở P1 (#16/#17) | Long + Nam | T13 (sample), P1 (oracle) |
+| R2 | Đề có nhiều đáp án đúng ("in ra một cách bất kỳ") | Judge so khớp chính xác nên đáp án đúng khác cách bị WA | Prompt yêu cầu output duy nhất; bước validate từ chối đề kiểu "bất kỳ". Checker riêng nằm ngoài P0 | Long | T13 |
+| R3 | Generator không tái lập theo seed, vượt constraints hoặc quá chậm ở N=10⁵ | Test không ổn định hoặc không hợp lệ | Judge chạy generator 2 lần cùng seed rồi so hash, có time limit riêng cho generator; AI kiểm tra `generator_code` đọc `sys.argv` | Nam + Long | T13 |
+| R4 | `/analyze` là lời gọi đồng bộ, còn retry/backoff có thể kéo dài | Vượt timeout của proxy hoặc client | `ANALYZE_DEADLINE_MS=25000`, timeout của Gateway lớn hơn deadline này; phương án thay thế là job bất đồng bộ `SUBMISSION_ANALYZE` (đổi hợp đồng public) | Long + Khánh | T13 |
+| R5 | Timings không đủ để kết luận: tier nhỏ dưới độ phân giải đo, tier TLE bị cắt ở time limit | Chẩn đoán Big-O sai hoặc quá tự tin | Coi TLE là cận dưới, dựa vào cấu trúc code, nêu giới hạn trong `bottleneck_summary`; có thể thêm trường `confidence` tùy chọn (đổi schema) | Long | T13 |
+| R6 | Python đúng thuật toán nhưng TLE vì dùng chung time limit với C++ | AI kết luận nhầm là thuật toán chưa tối ưu | Prompt dùng `language` và xét tỷ lệ tăng thời gian giữa các tier; time limit riêng theo ngôn ngữ cần nhóm quyết | Nhóm | T13 |
+| R7 | Prompt injection trong `source_code` hoặc gợi ý lộ lời giải | Lộ lời giải, sai nhiệm vụ | Prompt coi code là dữ liệu; bộ lọc output từ chối hint chứa code block, trả `INVALID_MODEL_OUTPUT` | Long | T13 |
+| R8 | Học sinh sửa vài ký tự để né cache và moi dần lời giải; cache không theo phiên bản đề/prompt | Tốn quota, gợi ý cũ sai sau khi đề đổi | Giới hạn số lần phân tích theo (học sinh, bài); khóa `ai_cache` thêm `problem_version` và `prompt_version` | Khánh + Long | T13 |
+| R9 | Quota Gemini Free Tier hoặc model ID không khả dụng | Không demo được với provider thật | `MOCK_AI=true` có nhãn, cache, deadline; xác minh `GEMINI_MODEL` thật trong #12 | Long | T13 (#12) |

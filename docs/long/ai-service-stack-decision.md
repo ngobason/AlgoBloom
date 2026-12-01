@@ -1,6 +1,6 @@
 # Quyết định thiết kế AI Service — T12
 
-**Trạng thái:** Đề xuất chốt trong PR T12; chưa merge.
+**Trạng thái:** Đã chốt, merge trong PR #23 (`db22224`, 25/11/2026).
 
 **Người chịu trách nhiệm:** Long.
 
@@ -19,4 +19,4 @@ Gateway là consumer duy nhất. AI Service không sở hữu PostgreSQL/cache/j
 `config`, `routes`, `schemas`, `providers`, `generation`, `analysis`, `retry`. Provider thật và mock cùng interface; retry có deadline/max-attempt, logs bỏ secret. Tách seams cho P1 nhưng không triển khai agents ở P0.
 
 ## Điều kiện còn thiếu
-Model ID/quota và hai payload thật chưa được xác nhận bằng quyết định công nghệ này. Phải có live-call evidence và schema validation trước khi đóng #3. Không coi tên model hiện có trong `.env.example` là kết quả kiểm chứng. Mẫu giả lập không được trình bày là payload thật.
+Model ID/quota và hai payload thật chưa được xác nhận bằng quyết định công nghệ này. Issue #3 đã đóng ở mốc T12; live-call evidence và schema validation được chuyển sang DoD của #12. Không coi tên model hiện có trong `.env.example` là kết quả kiểm chứng. Mẫu giả lập không được trình bày là payload thật.
