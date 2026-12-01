@@ -1,0 +1,356 @@
+============================================================
+ALGOBLOOM WEEK 13 AUTOMATED VERIFICATION LOGS (main @ f6af94e)
+Timestamp: 2026-12-01T22:08:23+07:00
+============================================================
+
+--- [1/4] AI Pedagogical Service (services/ai-service, pytest) ---
+Using CPython 3.12.15
+Creating virtual environment at: /tmp/algobloom-w13-ai-venv
+Installed 30 packages in 33ms
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + click==8.5.1
+ + fastapi==0.165.0
+ + h11==0.16.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + idna==3.20
+ + iniconfig==2.3.1
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + opentelemetry-api==1.45.2
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pydantic-settings==2.16.3
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + python-dotenv==1.2.4
+ + pyyaml==6.0.4
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + starlette==1.10.0
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uvicorn==0.55.0
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0 -- /tmp/algobloom-w13-ai-venv/bin/python
+cachedir: .pytest_cache
+rootdir: /mnt/New_Volume/Repos/AlgoBloom/services/ai-service
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 63 items
+
+tests/test_config.py::test_live_mode_requires_provider_key PASSED        [  1%]
+tests/test_config.py::test_internal_key_is_required PASSED               [  3%]
+tests/test_config.py::test_live_mode_refuses_to_start_without_client PASSED [  4%]
+tests/test_config.py::test_defaults_match_env_example PASSED             [  6%]
+tests/test_config.py::test_config_errors_do_not_echo_secrets PASSED      [  7%]
+tests/test_health_and_auth.py::test_health_needs_no_key_and_exposes_no_config PASSED [  9%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers0-/internal/ai/generate-problem] PASSED [ 11%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers0-/internal/ai/analyze-complexity] PASSED [ 12%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers1-/internal/ai/generate-problem] PASSED [ 14%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers1-/internal/ai/analyze-complexity] PASSED [ 15%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers2-/internal/ai/generate-problem] PASSED [ 17%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers2-/internal/ai/analyze-complexity] PASSED [ 19%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers3-/internal/ai/generate-problem] PASSED [ 20%]
+tests/test_health_and_auth.py::test_missing_or_wrong_key_is_401[headers3-/internal/ai/analyze-complexity] PASSED [ 22%]
+tests/test_health_and_auth.py::test_401_happens_before_body_validation PASSED [ 23%]
+tests/test_health_and_auth.py::test_request_id_is_reused_or_generated PASSED [ 25%]
+tests/test_health_and_auth.py::test_api_key_never_logged PASSED          [ 26%]
+tests/test_health_and_auth.py::test_settings_repr_hides_secrets PASSED   [ 28%]
+tests/test_mock_endpoints.py::test_generate_mock_matches_schema_and_rules PASSED [ 30%]
+tests/test_mock_endpoints.py::test_analyze_mock_matches_schema_and_echoes_target PASSED [ 31%]
+tests/test_mock_endpoints.py::test_mock_is_deterministic PASSED          [ 33%]
+tests/test_mock_endpoints.py::test_fixtures_match_openapi_examples PASSED [ 34%]
+tests/test_mock_endpoints.py::test_hint_fixture_has_no_code PASSED       [ 36%]
+tests/test_model_output.py::test_non_object_output_is_502[] PASSED       [ 38%]
+tests/test_model_output.py::test_non_object_output_is_502[not json] PASSED [ 39%]
+tests/test_model_output.py::test_non_object_output_is_502[```json\n{}\n```] PASSED [ 41%]
+tests/test_model_output.py::test_non_object_output_is_502[[1, 2]] PASSED [ 42%]
+tests/test_model_output.py::test_non_object_output_is_502[null] PASSED   [ 44%]
+tests/test_model_output.py::test_missing_field_is_502 PASSED             [ 46%]
+tests/test_model_output.py::test_points_not_summing_to_100_is_502 PASSED [ 47%]
+tests/test_model_output.py::test_tiers_out_of_order_is_502 PASSED        [ 49%]
+tests/test_model_output.py::test_model_cannot_override_service_fields PASSED [ 50%]
+tests/test_model_output.py::test_too_many_guiding_questions_is_502 PASSED [ 52%]
+tests/test_model_output.py::test_unexpected_exception_is_500_envelope PASSED [ 53%]
+tests/test_retry.py::test_429_then_success_backs_off_exponentially PASSED [ 55%]
+tests/test_retry.py::test_jitter_is_full_range PASSED                    [ 57%]
+tests/test_retry.py::test_retry_after_is_honoured PASSED                 [ 58%]
+tests/test_retry.py::test_connection_error_is_retried PASSED             [ 60%]
+tests/test_retry.py::test_max_retries_counts_retries_after_first_call PASSED [ 61%]
+tests/test_retry.py::test_non_retryable_status_fails_fast[400] PASSED    [ 63%]
+tests/test_retry.py::test_non_retryable_status_fails_fast[401] PASSED    [ 65%]
+tests/test_retry.py::test_non_retryable_status_fails_fast[403] PASSED    [ 66%]
+tests/test_retry.py::test_non_retryable_status_fails_fast[500] PASSED    [ 68%]
+tests/test_retry.py::test_wait_that_crosses_deadline_is_not_started PASSED [ 69%]
+tests/test_retry.py::test_slow_provider_hits_upstream_timeout PASSED     [ 71%]
+tests/test_retry.py::test_endpoint_recovers_after_429 PASSED             [ 73%]
+tests/test_retry.py::test_endpoint_returns_503_with_retry_after_when_exhausted PASSED [ 74%]
+tests/test_retry.py::test_endpoint_503_unavailable PASSED                [ 76%]
+tests/test_validation.py::test_malformed_json_is_422[] PASSED            [ 77%]
+tests/test_validation.py::test_malformed_json_is_422[not json] PASSED    [ 79%]
+tests/test_validation.py::test_malformed_json_is_422[{] PASSED           [ 80%]
+tests/test_validation.py::test_malformed_json_is_422[{"tags": ["dp"]] PASSED [ 82%]
+tests/test_validation.py::test_non_object_body_is_422 PASSED             [ 84%]
+tests/test_validation.py::test_generate_field_errors[patch0-difficulty] PASSED [ 85%]
+tests/test_validation.py::test_generate_field_errors[patch1-difficulty] PASSED [ 87%]
+tests/test_validation.py::test_generate_field_errors[patch2-tags] PASSED [ 88%]
+tests/test_validation.py::test_generate_field_errors[patch3-tags] PASSED [ 90%]
+tests/test_validation.py::test_generate_field_errors[patch4-time_limit_ms] PASSED [ 92%]
+tests/test_validation.py::test_generate_field_errors[patch5-memory_limit_mb] PASSED [ 93%]
+tests/test_validation.py::test_generate_missing_required PASSED          [ 95%]
+tests/test_validation.py::test_analyze_empty_timings_and_bad_language PASSED [ 96%]
+tests/test_validation.py::test_analyze_nested_field_path PASSED          [ 98%]
+tests/test_validation.py::test_empty_source_code_rejected PASSED         [100%]
+
+============================== 63 passed in 0.32s ==============================
+
+--- [2/4] Core Gateway (services/gateway, go vet & go test) ---
+go: downloading golang.org/x/sync v0.10.0
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/alicebob/miniredis/v2 v2.34.0
+go: downloading github.com/redis/go-redis/v9 v9.7.3
+go: downloading github.com/golang-jwt/jwt/v5 v5.2.2
+go: downloading golang.org/x/crypto v0.31.0
+go: downloading github.com/jackc/pgx/v5 v5.7.2
+go: downloading github.com/yuin/gopher-lua v1.1.1
+go: downloading github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: downloading github.com/alicebob/gopher-json v0.0.0-20230218143504-906a9b012302
+go: downloading github.com/cespare/xxhash/v2 v2.2.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading github.com/jackc/puddle/v2 v2.2.2
+go: downloading golang.org/x/text v0.21.0
+go: downloading github.com/jackc/pgpassfile v1.0.0
+?   	github.com/thep1ckaxe91/AlgoBloom/services/gateway/cmd/server	[no test files]
+=== RUN   TestTokenManager_IssueAndVerify
+--- PASS: TestTokenManager_IssueAndVerify (0.00s)
+=== RUN   TestPasswordHashing
+--- PASS: TestPasswordHashing (0.15s)
+=== RUN   TestRedisRefreshStore_RotationAndFamilyRevocation
+--- PASS: TestRedisRefreshStore_RotationAndFamilyRevocation (0.00s)
+PASS
+ok  	github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/auth	0.159s
+=== RUN   TestRegisterAndDuplicateEmail
+--- PASS: TestRegisterAndDuplicateEmail (0.10s)
+=== RUN   TestRegisterValidationAndBadRequests
+--- PASS: TestRegisterValidationAndBadRequests (0.00s)
+=== RUN   TestLoginAndMe
+--- PASS: TestLoginAndMe (0.20s)
+=== RUN   TestRefreshTokenRotationReuseAndLogout
+--- PASS: TestRefreshTokenRotationReuseAndLogout (0.10s)
+=== RUN   TestConcurrentRefreshRotationRace
+--- PASS: TestConcurrentRefreshRotationRace (0.05s)
+=== RUN   TestRBACProblemsGenerate
+--- PASS: TestRBACProblemsGenerate (0.00s)
+=== RUN   TestGenerateProblemAndVerifyResultConsumer
+--- PASS: TestGenerateProblemAndVerifyResultConsumer (0.00s)
+=== RUN   TestAnalyze_CanonicalCacheHit_Singleflight_AndCEGate
+--- PASS: TestAnalyze_CanonicalCacheHit_Singleflight_AndCEGate (0.08s)
+=== RUN   TestETagMatches
+--- PASS: TestETagMatches (0.00s)
+=== RUN   TestListTagsEndpoint
+--- PASS: TestListTagsEndpoint (0.00s)
+=== RUN   TestGetStudentWeaknessesEndpoint
+--- PASS: TestGetStudentWeaknessesEndpoint (0.00s)
+=== RUN   TestListProblemsAndDetailETagEndpoint
+--- PASS: TestListProblemsAndDetailETagEndpoint (0.00s)
+=== RUN   TestListSubmissionsAndDetailETagEndpoint
+--- PASS: TestListSubmissionsAndDetailETagEndpoint (0.00s)
+PASS
+ok  	github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/handler	0.546s
+=== RUN   TestStreamBroker_PublishAndConsumeVerifyAndJudgeResults
+--- PASS: TestStreamBroker_PublishAndConsumeVerifyAndJudgeResults (0.05s)
+PASS
+ok  	github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/redis	0.054s
+=== RUN   TestListMigrationFiles
+--- PASS: TestListMigrationFiles (0.00s)
+=== RUN   TestMigrationsSchemaAndSeedHashes
+--- PASS: TestMigrationsSchemaAndSeedHashes (0.00s)
+PASS
+ok  	github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo	0.003s
+=== RUN   TestCanonicalSHA256_CPPCommentsAndWhitespace
+--- PASS: TestCanonicalSHA256_CPPCommentsAndWhitespace (0.00s)
+=== RUN   TestCanonicalSHA256_PythonCommentsStringsAndIndentation
+--- PASS: TestCanonicalSHA256_PythonCommentsStringsAndIndentation (0.00s)
+=== RUN   TestGetStudentWeaknesses_ComputationAndRBAC
+--- PASS: TestGetStudentWeaknesses_ComputationAndRBAC (0.00s)
+=== RUN   TestProblemVisibilityAndSubmissionScoping
+--- PASS: TestProblemVisibilityAndSubmissionScoping (0.00s)
+PASS
+ok  	github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/service	0.002s
+
+--- [3/4] Judge Sandbox Spike (scripts/verify-cptbox-spike.sh) ---
+=== 1. Build algobloom-judge-worker from services/judge-worker/Dockerfile ===
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.09kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/dmoj/judge-small:latest
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/golang:1.22-alpine
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 4.71kB done
+#5 DONE 0.0s
+
+#6 [stage-1 1/4] FROM docker.io/dmoj/judge-small:latest@sha256:fdcff0f69bab97007ec6ef5a52aa2a8b0da10e820216902c7281328ba244d756
+#6 resolve docker.io/dmoj/judge-small:latest@sha256:fdcff0f69bab97007ec6ef5a52aa2a8b0da10e820216902c7281328ba244d756 done
+#6 DONE 0.0s
+
+#7 [builder 1/6] FROM docker.io/library/golang:1.22-alpine@sha256:1699c10032ca2582ec89a24a1312d986a3f094aed3d5c1147b19880afe40e052
+#7 resolve docker.io/library/golang:1.22-alpine@sha256:1699c10032ca2582ec89a24a1312d986a3f094aed3d5c1147b19880afe40e052 0.0s done
+#7 DONE 0.0s
+
+#8 [builder 5/6] COPY . .
+#8 CACHED
+
+#9 [stage-1 2/4] RUN mkdir -p /data/problems /etc/algobloom && chown -R judge:judge /data/problems /etc/algobloom
+#9 CACHED
+
+#10 [stage-1 3/4] COPY --from=builder /judge-worker /usr/local/bin/judge-worker
+#10 CACHED
+
+#11 [builder 2/6] WORKDIR /src
+#11 CACHED
+
+#12 [builder 6/6] RUN CGO_ENABLED=0 GOOS=linux go build -o /judge-worker ./cmd/worker
+#12 CACHED
+
+#13 [builder 4/6] RUN go mod download
+#13 CACHED
+
+#14 [builder 3/6] COPY go.mod ./
+#14 CACHED
+
+#15 [stage-1 4/4] COPY judge.yml /etc/algobloom/judge.yml
+#15 CACHED
+
+#16 exporting to image
+#16 exporting layers done
+#16 exporting manifest sha256:7822ed22a0fb5f7adbc1464d99f62de129ed50b9575c887ff455a93ca4896c72 done
+#16 exporting config sha256:6fe9e7a74624017195f5fa46628cc39ff050edcd2bcb0dcaad4e5b4f38e873a5 done
+#16 exporting attestation manifest sha256:2f4bf9abe2047edf7bfcd57cb829280020c298a4b6d84f8ca6a2f7a571ee3a9f done
+#16 exporting manifest list sha256:79f461c6aef657e7b7322ce37f5814036fec9bf416296cd4c1705c69c6957e4b done
+#16 naming to docker.io/library/algobloom-judge-worker:spike done
+#16 unpacking to docker.io/library/algobloom-judge-worker:spike done
+#16 DONE 0.0s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/3kgfoqo1mk5yt4fj1tz5j5am9
+=== 2. Verify ZERO PostgreSQL/DB credentials or drivers ===
+OK: ZERO DB env vars and ZERO PostgreSQL drivers (user=judge)
+=== 3. Prepare 4-tier batched problem suite on named volume (:rw verify simulation) ===
+total 16
+drwxr-xr-x 2 judge judge 4096 Dec  1 15:08 .
+drwxr-xr-x 3 judge judge 4096 Dec  1 15:08 ..
+-rw-r--r-- 1 judge judge  778 Dec  1 15:08 data.zip
+-rw-r--r-- 1 judge judge  250 Dec  1 15:08 init.yml
+=== 4. Execute AC, TLE, CE (C++) and AC (Python3) inside cptbox with :ro mount ===
+Shocker activated, ouch!
+WARNING 2026-12-01 15:08:40,115 sandbox Shocker activated and killed 88
+Shocker activated, ouch!
+WARNING 2026-12-01 15:08:41,132 sandbox Shocker activated and killed 92
+Self-testing executors...
+Self-testing CPP11:  Success
+Self-testing CPP14:  Success
+Self-testing PY3:    Success
+
+Running local judge...
+
+dmoj> spike-lis                              
+
+dmoj> Start grading spike-lis/1 in CPP14...
+Batch #1
+  Test case  1 AC [0.001s (0.002s) | 2604kb] 
+Batch #2
+  Test case  2 AC [0.003s (0.003s) | 2552kb] 
+Batch #3
+  Test case  3 AC [0.001s (0.002s) | 2656kb] 
+Batch #4
+  Test case  4 AC [0.002s (0.002s) | 2644kb] 
+Done grading spike-lis/1.
+
+dmoj> Start grading spike-lis/2 in CPP14...
+Batch #1
+  Test case  1 AC [0.001s (0.002s) | 2608kb] 
+Batch #2
+  Test case  2 AC [0.001s (0.002s) | 2536kb] 
+Batch #3
+  Test case  3 TLE [1.011s (1.012s) | 2328kb] {RTE, WA}
+Batch #4
+  Test case  4 TLE [1.012s (1.012s) | 2316kb] {RTE, WA}
+Done grading spike-lis/2.
+
+dmoj> Start grading spike-lis/3 in CPP14...
+Failed compiling submission!
+[01m[Kspike-lis.cpp:[m[K In function '[01m[Kint main()[m[K':
+[01m[Kspike-lis.cpp:1:14:[m[K [01;31m[Kerror: [m[K'[01m[Kbroken_syntax[m[K' was not declared in this scope
+ int main() { broken_syntax }
+[01;32m[K              ^[m[K
+Done grading spike-lis/3.
+
+dmoj> Start grading spike-lis/4 in PY3...
+Batch #1
+  Test case  1 AC [0.021s (0.027s) | 8108kb] 
+Batch #2
+  Test case  2 AC [0.019s (0.022s) | 8156kb] 
+Batch #3
+  Test case  3 AC [0.019s (0.022s) | 8184kb] 
+Batch #4
+  Test case  4 AC [0.020s (0.023s) | 8216kb] 
+Done grading spike-lis/4.
+
+dmoj> 
+=== 5. Assert cptbox verdicts & timings ===
+OK: cptbox verified C++ AC (4 batches), C++ TLE (killed by Shocker), C++ CE, and Python3 AC on :ro mount!
+
+--- [4/4] Frontend SPA (frontend, npm test via node --test) ---
+✔ Problem Panel renders Contract fields and Markdown without exposing internal fields (56.192148ms)
+✔ empty optional presentation arrays stay empty without invented samples or tiers (32.416113ms)
+✔ loading is visible and reload is locked until the Problem resolves (32.978777ms)
+✔ 404 displays a safe error and Retry loads the Problem (43.93606ms)
+✔ network displays a safe error and Retry loads the Problem (51.59399ms)
+✔ failed refresh after a Problem 401 returns to Login without stale content (24.79583ms)
+✔ successful Problem then reload 401 removes displayed content and its cached ETag (82.312613ms)
+✔ successful Problem then reload 403 removes displayed content and its cached ETag (70.52622ms)
+✔ successful Problem then reload 404 removes displayed content and its cached ETag (61.452136ms)
+✔ a loaded Problem disappears when reload 401 also fails the existing refresh flow (40.423349ms)
+✔ reload network retains content with a stale notice and can revalidate with 304 (55.73898ms)
+✔ reload 500 retains content with a stale notice and can revalidate with 304 (57.346877ms)
+✔ reload 503 retains content with a stale notice and can revalidate with 304 (65.450837ms)
+✔ retained content cannot reappear after switch during a pending retry (71.366338ms)
+✔ retained content cannot reappear after logout during a pending retry (51.441734ms)
+✔ reload uses ETag and a 304 preserves Problem content while revalidating (44.191414ms)
+✔ a new Problem aborts the pending old request and ignores its late response (27.374825ms)
+✔ switching Problems hides old content and returning reuses its scoped cache (62.74822ms)
+✔ logout aborts Problem loading and ignores its late response (10.789216ms)
+✔ unmount aborts Problem loading and ignores its late response (3.542945ms)
+✔ restored session keeps a direct Workspace route and uses the injected Gateway origin (18.898288ms)
+✔ refresh rotates tokens without remounting Workspace or losing its ETag (41.301184ms)
+✔ StrictMode replaces the disposed cache and aborts pending revalidation on unmount (34.265149ms)
+✔ changing the injected Auth/server context hides data from the previous server (46.304232ms)
+✔ Markdown never renders raw HTML, executable URLs or remote images (25.546177ms)
+✔ Workspace drafts reset for a different Problem without resetting the Problem cache (66.4695ms)
+✔ Problem reload and token refresh preserve the current source and language (53.352516ms)
+ℹ tests 454
+ℹ suites 0
+ℹ pass 454
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3722.571157

@@ -8,10 +8,10 @@ info:
     Public endpoints are served under `/api/v1/*` by the Go Core Gateway.
     Internal AI Service endpoints use `X-Internal-API-Key` and are not exposed publicly.
 servers:
-  - url: http://localhost:4010
-    description: Stoplight Prism Mock Server (Week 12 Design Review)
   - url: http://localhost:8000
     description: Local Go Core Gateway (Week 13+ Implementation)
+  - url: http://localhost:4010
+    description: Stoplight Prism Mock Server (Week 12 Design Review)
 
 tags:
   - name: Auth
