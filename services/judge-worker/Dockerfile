@@ -7,15 +7,23 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /judge-worker ./cmd/worker
 
 # Stage 2: Extend headless dmoj/judge-small runtime (cptbox + g++ + python3 + dmoj-cli)
-# NOTE(W13 - Nam): Verify `SYS_PTRACE` and seccomp settings in docker-compose when running cptbox.
-# Example runtime flags:
-#   docker run --cap-add=SYS_PTRACE --security-opt seccomp=unconfined \
-#     -v problems_data:/data/problems:ro algobloom-judge-worker
+# Verified in Issue #8 spike:
+#   - Base image runs as non-root `judge` (uid=999).
+#   - Recommended runtime flags for cptbox (`ptrace` / `setrlimit`):
+#       --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
+#   - Volume permissions:
+#       verify mode: -v problems_data:/data/problems:rw
+#       judge mode:  -v problems_data:/data/problems:ro
 FROM dmoj/judge-small:latest
 
+USER root
+RUN mkdir -p /data/problems /etc/algobloom && chown -R judge:judge /data/problems /etc/algobloom
 COPY --from=builder /judge-worker /usr/local/bin/judge-worker
+COPY judge.yml /etc/algobloom/judge.yml
+USER judge
 
 ENV WORKER_MODE=judge
 ENV PROBLEMS_DIR=/data/problems
+ENV DMOJ_JUDGE_CONFIG=/etc/algobloom/judge.yml
 
 ENTRYPOINT ["/usr/local/bin/judge-worker"]
