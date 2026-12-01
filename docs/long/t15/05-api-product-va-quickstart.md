@@ -16,11 +16,11 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 |---|---|---|---|
 | Giáo viên tạo đề | Tỉ lệ đề sinh ra qua được bước kiểm chứng của judge | ≥ 70% ở MVP | Gateway (trạng thái job `PUBLISHED` / `FAILED`) |
 | Học sinh xin gợi ý | Tỉ lệ `502 INVALID_MODEL_OUTPUT` của analyze | < 5% | Access log AI service |
-| Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 25 s) | Access log; chưa đo live |
+| Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 25 s) | Access log. Live 30/11: p95 khoảng 30 s, **chưa đạt** |
 | Tiết kiệm quota | Tỉ lệ cache hit `ai_cache` | ≥ 50% khi cả lớp nộp cùng bài | Gateway |
 | Chất lượng gợi ý | Gợi ý bị đánh giá là "lộ lời giải" khi chấm tay | 0 trên 27 gợi ý của bộ đánh giá | `evaluation/`: hai người chấm độc lập `hint-review.csv`, `--score-review` |
-| Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`), chưa chạy live |
-| Giáo viên tạo đề | Đề qua hết kiểm tra chương trình trong sandbox (giới hạn, generator, sample, thời gian, bộ nhớ) | ≥ 70% trên 10 yêu cầu | `evaluation/`, trước bước kiểm chứng của Judge |
+| Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`). Live 30/11: 7/7, McNemar p = 0,016 (**đạt**) |
+| Giáo viên tạo đề | Đề qua hết kiểm tra chương trình trong sandbox (giới hạn, generator, sample, thời gian, bộ nhớ) | ≥ 70% trên 10 yêu cầu | `evaluation/`, trước bước kiểm chứng của Judge. Live 30/11: 9/10 (**đạt**) |
 
 Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt.
 

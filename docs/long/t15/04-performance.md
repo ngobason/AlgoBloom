@@ -2,7 +2,7 @@
 
 Ngày đo: 30/11/2026. Dữ liệu gốc: [`services/ai-service/loadtest/results/2026-11-30/`](../../../services/ai-service/loadtest/results/2026-11-30/) (15 file JSON, mỗi file ghi đủ điều kiện chạy). Công cụ: [`services/ai-service/loadtest/run.py`](../../../services/ai-service/loadtest/run.py).
 
-**Phạm vi của số đo:** tất cả chạy với `MOCK_AI=true`, nên chỉ đo chi phí của chính service (đọc body, JSON Schema, agent, bộ lọc gợi ý, middleware). Số này **không** nói gì về độ trễ hay quota của Gemini. Khi gọi model thật, thời gian chờ model (vài giây) sẽ lấn át phần còn lại; chưa có số đo live.
+**Phạm vi của số đo:** tất cả chạy với `MOCK_AI=true`, nên chỉ đo chi phí của chính service (đọc body, JSON Schema, agent, bộ lọc gợi ý, middleware). Số này **không** nói gì về độ trễ hay quota của Gemini. Khi gọi model thật, thời gian chờ model lấn át phần còn lại (số đo live ở mục 5).
 
 ## 1. Điều kiện thực nghiệm
 
@@ -44,9 +44,10 @@ Lần đo sơ bộ trước đó (1 CPU, 1 worker; không lưu file kết quả)
 
 ## 5. Ý nghĩa khi chạy với Gemini thật
 
-- Với model thật, mỗi request chờ model vài giây; một worker async vẫn phục vụ nhiều request đang chờ cùng lúc, nên số worker không phải nút thắt. Nút thắt sẽ là **quota và độ trễ của Gemini**.
+- Độ trễ live (30/11, OpenRouter `google/gemini-3.8-flash`, một request mỗi lần, chưa đo tải song song): analyze có kiểm duyệt gợi ý p50 khoảng 10 s, p95 khoảng 30 s, chậm nhất 46 s, 11/81 lời gọi vượt deadline 25 s; sinh đề p50 146 s, p95 250 s, vượt deadline 90 s. Nguồn: `services/ai-service/evaluation/results/README.md`.
+- Với model thật, mỗi request chờ model nhiều giây; một worker async vẫn phục vụ nhiều request đang chờ cùng lúc, nên số worker không phải nút thắt. Nút thắt sẽ là **quota và độ trễ của Gemini**.
 - Biện pháp đúng chỗ: `ai_cache` ở Gateway (cùng `problem_id` và `source_code_sha256` thì không gọi lại model), rate limit theo người dùng ở Gateway, `GEMINI_THINKING_LEVEL=LOW` để giảm độ trễ, và deadline đã có.
-- Việc cần làm khi có key: đo p50/p95 của một lượng nhỏ request live (trong quota), tách riêng khỏi số mock ở trên.
+- Việc còn lại: chốt hai deadline cùng timeout của Gateway; đo tải song song với model thật trong giới hạn chi phí.
 
 ## 6. Cách chạy lại
 

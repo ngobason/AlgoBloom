@@ -1,6 +1,6 @@
 # Tài liệu T15 của Long — Final Defense giai đoạn 2
 
-Ngày: 30/11/2026. Trạng thái: chuẩn bị trên nhánh `feat/w14-long-ai-quality`, chưa push. Số đo hiệu năng hiện tại chỉ dùng mock (`MOCK_AI=true`), không đại diện độ trễ của Gemini.
+Ngày: 01/12/2026. Trạng thái: chuẩn bị trên nhánh `feat/w14-long-ai-quality`, đã push, chưa mở PR. Số đo tải chỉ dùng mock (`MOCK_AI=true`); độ trễ khi gọi model thật xem `04-performance.md` mục 5.
 
 Cột cuối là mục trong hướng dẫn báo cáo Tuần 15: A.1 kiểm thử và hiệu năng, A.2 security review, A.3 vòng đời API, A.4 API as a product, A.5 tổng kết và đóng góp cá nhân.
 
