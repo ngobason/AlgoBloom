@@ -1,6 +1,6 @@
 # Tài liệu T14 của Long — Technical Evaluation giai đoạn 1
 
-Ngày: 30/11/2026. Trạng thái: code trên nhánh `feat/w14-long-ai-quality`, chưa push, chưa review. Phần tích hợp với Gateway/Judge thật và gọi Gemini thật chưa có bằng chứng.
+Ngày: 01/12/2026. Trạng thái: code trên nhánh `feat/w14-long-ai-quality`, đã push, chưa mở PR, chưa review. Đã gọi model thật (kết quả ở `services/ai-service/evaluation/results/`). Phần tích hợp với Gateway/Judge thật chưa có bằng chứng.
 
 Cột cuối là mục trong hướng dẫn báo cáo Tuần 14: A.1 chức năng và API design, A.2 chất lượng code và kiến trúc, A.3 tài liệu và kiểm thử, A.4 môi trường chạy thử, B sản phẩm phải nộp, C demo.
 

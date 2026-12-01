@@ -1,12 +1,12 @@
 # Kịch bản demo phần AI — T14
 
-Ngày: 30/11/2026. Thời lượng khoảng 4 phút trong demo nhóm. Chạy với `MOCK_AI=true` và nói rõ là mock; nếu đã có key và quota thì chạy thêm một request live ở bước 1.
+Ngày: 01/12/2026. Thời lượng khoảng 4 phút trong demo nhóm. Chạy với `MOCK_AI=true` và nói rõ là mock; nếu có mạng thì chạy thêm một request live (OpenRouter, bài mẫu trong `evaluation/`) ở bước 1. Request live có thể mất 10–30 s.
 
 ## Chuẩn bị (trước buổi học)
 
 ```bash
 cd services/ai-service
-uv sync && uv run pytest -q          # kỳ vọng: 465 passed (464 passed, 1 skipped nếu không có Docker)
+uv sync && uv run pytest -q          # kỳ vọng: 544 passed (543 passed, 1 skipped nếu không có Docker)
 docker build -t algobloom-ai-service .
 docker run -d --name ai-demo -p 8001:8001 -e INTERNAL_API_KEY=change-me algobloom-ai-service
 curl -s localhost:8001/health        # {"status":"ok",...,"mock_ai":true}
@@ -34,5 +34,6 @@ Lệnh và response mẫu cho bước 1–3 có trong `docs/long/t15/05-api-prod
 ## Câu hỏi có thể gặp
 
 - *Vì sao không retry khi output sai?* Tiết kiệm quota và giữ thời gian trong deadline; vòng tự sửa thuộc phần sau MVP.
-- *Nếu Gemini hết quota thì sao?* AI service trả `503` kèm `Retry-After`; Gateway nên trả `429` cho học sinh (đề xuất; Gateway chưa tích hợp); khi demo thì chuyển `MOCK_AI=true`.
+- *Nếu Gemini hết quota thì sao?* AI service trả `503` kèm `Retry-After`; Gateway nên trả `429` cho học sinh (đề xuất; Gateway chưa tích hợp). Có thể chuyển provider bằng `LLM_PROVIDER=openrouter` (trả phí, cùng model Gemini) mà không đổi code; khi demo không có mạng thì dùng `MOCK_AI=true`.
+- *Có bằng chứng chạy model thật không?* Có: `services/ai-service/evaluation/results/README.md` liệt kê các lần chạy live và điều mỗi lần chứng minh.
 - *Làm sao biết code khớp tài liệu?* `tests/test_contract.py` chạy response thật của từng status qua schema trong `openapi.yaml`.
