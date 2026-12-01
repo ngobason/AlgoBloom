@@ -5,25 +5,28 @@
 | Key | Value |
 |---|---|
 | model_version | mock-fixture-v1 |
+| provider | mock |
 | thinking_level | provider default |
 | temperature | provider default |
 | max_output_tokens | None |
-| started_utc | 2026-11-30T14:41:31+00:00 |
-| commit | 1c9c78a |
+| started_utc | 2026-12-01T03:47:45+00:00 |
+| commit | 528e56e |
 | max_retries | 3 |
+| hint_review | True |
+| deadline_ms | analyze 25000, generate 90000 |
 | delay_between_calls_s | 0.0 |
 | analyze_repeats | 1 |
 | program_checks | local |
 | analyze_timings | docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da) |
 | python | 3.12.14 |
-| finished_utc | 2026-11-30T14:42:09+00:00 |
+| finished_utc | 2026-12-01T03:48:00+00:00 |
 
 > Mock client: every answer is the same fixture. These numbers check the pipeline and give
 > the constant-answer baseline; they are not evidence of model quality.
 
 ## analyze-complexity
 
-27 cases, 27 answered (run 1). Cells: correct/total (%, 95% Wilson interval). Failed calls count as wrong.
+27 cases, 27 answered (run 1). Cells: correct/total (%, 95% Wilson interval). Failed calls count as wrong, including answers blocked by the hint guard or review (the student sees no answer).
 
 | Group | Model | Baseline: always O(N^2) | Baseline: verdict rule (no code) |
 |---|---|---|---|
@@ -41,6 +44,7 @@ Paired with the verdict rule on the same cases: model right where the rule is wr
 |---|---|
 | Outcome ok | 27 |
 | Hints with leak flags (slower-than-target cases that passed the guard; lower bound) | 0/17 (0.0%, 0.0–18.4%) |
+| Hints sent back by the hint review for one rewrite (of reviewed calls) | 0/27 (0.0%, 0.0–12.5%) |
 | Latency p50 / p95 (answered) | 0 ms / 0 ms (n=27) |
 
 Answers marked wrong (the matcher normalises notation only; accept true ones in answer-review.csv):
