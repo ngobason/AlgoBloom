@@ -1,0 +1,7 @@
+problem_storage_root:
+  - /data/problems
+runtime:
+  g++: /usr/bin/g++
+  g++11: /usr/bin/g++
+  g++14: /usr/bin/g++
+  python3: /usr/bin/python3
