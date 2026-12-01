@@ -1,0 +1,155 @@
+============================================================
+ALGOBLOOM WEEK 13 LIVE E2E TRANSCRIPT (main @ f6af94e)
+Stack: PostgreSQL 16 + Redis 7 + Go Gateway (:8000) + Python FastAPI AI (:18001, MOCK_AI=true) + Swagger UI (:8080)
+Timestamp: 2026-12-01T22:16:44+07:00
+============================================================
+
+=== [1] Live Container & Service Health Checks ===
+NAMES                STATUS                   PORTS
+algobloom-gw-w13     Up About a minute        0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+algobloom-redis      Up 2 minutes (healthy)   6379/tcp
+algobloom-postgres   Up 2 minutes (healthy)   5432/tcp
+
+$ curl -s http://127.0.0.1:8000/health
+{"status":"ok","service":"algobloom-gateway","time":"2026-12-01T15:16:44Z"}
+
+HTTP 200
+
+$ curl -s http://127.0.0.1:18001/health
+{"status":"ok","service":"algobloom-ai-service","mock_ai":true}
+HTTP 200
+
+=== [2] Negative Case: Unauthenticated Access (401 UNAUTHORIZED) ===
+$ curl -s http://127.0.0.1:8000/api/v1/auth/me
+{"error":{"code":"UNAUTHORIZED","message":"Authentication required. Provide a valid Bearer JWT token.","details":[],"request_id":"req-f95e2060-e2bf-460e-b128-eb06d19beffb"}}
+
+HTTP 401
+
+=== [3] Chained Flow: Register Teacher (201) & Student (201) + Duplicate Email (422) ===
+POST /api/v1/auth/register (TEACHER) -> HTTP 201 | user=12433c20-f4a6-4f05-8ae1-e02585a17078 demo.teacher@algobloom.edu.vn TEACHER
+POST /api/v1/auth/register (STUDENT) -> HTTP 201 | user_id=cc5b7618-8452-4675-9ef7-0352355c623b
+$ curl -s -X POST /api/v1/auth/register (duplicate email -> 422)
+{"error":{"code":"VALIDATION_ERROR","message":"One or more fields failed validation.","details":[{"field":"email","reason":"email is already registered"}],"request_id":"req-1c5b213c-1447-40d9-b206-c870dcd94182"}}
+
+HTTP 422
+
+POST /api/v1/auth/login (STUDENT) -> HTTP 200 (JWT issued)
+$ curl -s -H "Authorization: Bearer <STUDENT_JWT>" /api/v1/auth/me
+{"id":"cc5b7618-8452-4675-9ef7-0352355c623b","email":"demo.student@algobloom.edu.vn","full_name":"Demo Student","role":"STUDENT","created_at":"2026-12-01T15:16:44Z"}
+
+HTTP 200
+
+=== [4] RBAC Negative Case: STUDENT hitting TEACHER-only POST /problems/generate (403 FORBIDDEN) ===
+{"error":{"code":"FORBIDDEN","message":"Insufficient permissions to access this resource.","details":[],"request_id":"req-05307724-77bf-445a-afde-8d587fc38b11"}}
+
+HTTP 403
+
+=== [5] Catalog + Multi-tag AND + Weak ETag 304 ===
+GET /api/v1/tags -> HTTP 200 | 8 tags: ['binary-search', 'dp', 'graphs', 'greedy', 'number-theory', 'segment-tree', 'trees', 'two-pointers']
+$ curl -s "/api/v1/problems?tags=dp,binary-search&difficulty=1600"
+{"data":[{"id":"33333333-3333-4333-8333-333333333301","slug":"longest-increasing-energy-chain","title":"Longest Increasing Energy Chain","difficulty":1600,"time_limit_ms":2000,"memory_limit_mb":256,"target_complexity":"O(N log N)","status":"PUBLISHED","tags":[{"id":"22222222-2222-4222-8222-222222222202","slug":"binary-search","name":"Binary Search"
+
+GET /api/v1/problems/33333333-...-3301 -> HTTP 200 | ETag: W/"problem-33333333-3333-4333-8333-333333333301-v1" | Secret fields leaked: False
+GET /api/v1/problems/33333333-...-3301 (If-None-Match: W/"problem-33333333-3333-4333-8333-333333333301-v1") -> HTTP 304 Not Modified
+
+=== [6] Async Problem Generation (Gateway -> Real FastAPI AI -> Postgres + Redis verify_jobs -> verify_results -> COMPLETED) ===
+POST /api/v1/problems/generate (TEACHER) -> HTTP 202
+{"job_id":"320d65ee-defc-494d-8acd-e76b24f23a7d","type":"PROBLEM_GENERATE","status":"PENDING","poll_url":"/api/v1/jobs/320d65ee-defc-494d-8acd-e76b24f23a7d"}
+GET /api/v1/jobs/320d65ee-defc-494d-8acd-e76b24f23a7d (after verify_results consumer):
+{"id":"320d65ee-defc-494d-8acd-e76b24f23a7d","type":"PROBLEM_GENERATE","status":"COMPLETED","resource_type":"PROBLEM","resource_id":"0439f187-58a7-4457-818d-946b5c83692c","result":{"subtask_benchmarks":[{"max_n":100,"memory_kb":3100,"status":"AC","test_count":5,"tier":1,"time_ms":2}],"tiers_passed":1,"verified":true},"error_code":null,"error_message":null,"created_at":"2026-12-01T15:16:44Z","updated_at":"2026-12-01T15:16:51Z","completed_at":"2026-12-01T15:15:00Z"}
+
+HTTP 200
+
+=== [7] Submission + Hard 422 CE Gate + Server Canonicalizer & ai_cache Hit (Real FastAPI AI) ===
+POST /api/v1/submissions/8e0353a2-214a-4c0d-9f06-a013a2253c3d/analyze (CE submission -> 422 CE Gate):
+{"error":{"code":"VALIDATION_ERROR","message":"Cannot analyze complexity for a submission with Compile Error (CE).","details":[{"field":"status","reason":"submission has status CE; fix compilation errors before requesting Big-O analysis"}],"request_id":"req-4bd34af3-890a-48f7-bd1e-b8ac84f5fe2b"}}
+
+HTTP 422
+
+POST /api/v1/submissions/7e691403-16d4-4dbd-892a-4e2307ce0bbb/analyze (1st call -> Real FastAPI AI, cached=false):
+{"submission_id":"7e691403-16d4-4dbd-892a-4e2307ce0bbb","detected_complexity":"O(N^2)","target_complexity":"O(N log N)","bottleneck_summary":"The nested loop over j \u003c i performs about N^2 / 2 comparisons. Small-N timings are dominated by startup and I/O; at N=10,000 the run hit the 2000ms limit, so runtime grew at least ~40x from N=1,000, consistent with O(N^2).\n","socratic_hint":"For every i, your inner loop re-scans all earlier positions. Among increasing subsequences of the same length, is one well-chosen value per length enough to decide what can be extended later?\n","guiding_questions":["What work does the inner loop over j repeat that earlier iterations already did?","Among increasing subsequences of equal length, which one is the most useful to keep?","If you kept one value per length, in what order would those values appear?"],"cached":false}
+
+HTTP 200
+
+POST /api/v1/submissions/9fb58f19-908a-42ad-8a15-5750cc538528/analyze (Comment/whitespace variant -> ai_cache hit, cached=true):
+{"submission_id":"9fb58f19-908a-42ad-8a15-5750cc538528","detected_complexity":"O(N^2)","target_complexity":"O(N log N)","bottleneck_summary":"The nested loop over j \u003c i performs about N^2 / 2 comparisons. Small-N timings are dominated by startup and I/O; at N=10,000 the run hit the 2000ms limit, so runtime grew at least ~40x from N=1,000, consistent with O(N^2).\n","socratic_hint":"For every i, your inner loop re-scans all earlier positions. Among increasing subsequences of the same length, is one well-chosen value per length enough to decide what can be extended later?\n","guiding_questions":["What work does the inner loop over j repeat that earlier iterations already did?","Among increasing subsequences of equal length, which one is the most useful to keep?","If you kept one value per length, in what order would those values appear?"],"cached":true}
+
+HTTP 200
+
+=== [8] Student Weakness Profiler + Ownership RBAC ===
+GET /api/v1/students/cc5b7618-8452-4675-9ef7-0352355c623b/weaknesses (self -> 200):
+{"student_id":"cc5b7618-8452-4675-9ef7-0352355c623b","weak_tags":[{"tag_slug":"binary-search","tag_name":"Binary Search","attempt_count":3,"ac_count":0,"tle_count":2,"wa_count":0,"mastery_score":0},{"tag_slug":"dp","tag_name":"Dynamic Programming","attempt_count":3,"ac_count":0,"tle_count":2,"wa_count":0,"mastery_score":0}],"recommended_difficulty":1500,"computed_at":"2026-12-01T15:17:04Z"}
+
+HTTP 200
+
+GET /api/v1/students/11111111-1111-4111-8111-111111111112/weaknesses (other student -> 403):
+{"error":{"code":"FORBIDDEN","message":"Insufficient permissions to view this student's weakness profile.","details":[],"request_id":"req-bfb273f4-66cf-41bf-8b54-294b1896f57b"}}
+
+HTTP 403
+
+=== [9] Redis Refresh Rotation + Replay Family Revocation + Logout ===
+POST /api/v1/auth/refresh (rotate) -> HTTP 200
+POST /api/v1/auth/refresh (replay old token -> 401 family revoke): HTTP 401
+POST /api/v1/auth/refresh (rotated token invalidated -> 401): HTTP 401
+POST /api/v1/auth/logout (TEACHER) -> HTTP 204
+
+=== [10] Real PostgreSQL 16 State Proof (psql) ===
+             List of relations
+ Schema |     Name     | Type  |   Owner   
+--------+--------------+-------+-----------
+ public | ai_cache     | table | algobloom
+ public | jobs         | table | algobloom
+ public | problem_tags | table | algobloom
+ public | problems     | table | algobloom
+ public | submissions  | table | algobloom
+ public | tags         | table | algobloom
+ public | users        | table | algobloom
+(7 rows)
+
+  table_name  | count 
+--------------+-------
+ users        |     4
+ tags         |     8
+ problems     |     2
+ problem_tags |     4
+ submissions  |     3
+ jobs         |     4
+ ai_cache     |     1
+(7 rows)
+
+             email             |  role   |          created_at           
+-------------------------------+---------+-------------------------------
+ teacher.lan@algobloom.edu.vn  | TEACHER | 2026-12-01 15:14:32.233777+00
+ student.minh@algobloom.edu.vn | STUDENT | 2026-12-01 15:14:32.233777+00
+ demo.teacher@algobloom.edu.vn | TEACHER | 2026-12-01 15:16:44.558997+00
+ demo.student@algobloom.edu.vn | STUDENT | 2026-12-01 15:16:44.717654+00
+(4 rows)
+
+              slug               | difficulty |  status   | target_complexity 
+---------------------------------+------------+-----------+-------------------
+ longest-increasing-energy-chain |       1600 | PUBLISHED | O(N log N)
+ trimming-the-garden             |       1600 | PUBLISHED | O(N log N)
+(2 rows)
+
+  sub_id  | language | status | score |  sha256_prefix   
+----------+----------+--------+-------+------------------
+ 8e0353a2 | cpp20    | CE     |     0 | 763c26d81be35d0d
+ 7e691403 | cpp20    | TLE    |    50 | bb69c13d28f6f846
+ 9fb58f19 | cpp20    | TLE    |    50 | bb69c13d28f6f846
+(3 rows)
+
+  job_id  |       type       |  status   | resource_type 
+----------+------------------+-----------+---------------
+ 320d65ee | PROBLEM_GENERATE | COMPLETED | PROBLEM
+ 4ae1c1b4 | SUBMISSION_JUDGE | COMPLETED | SUBMISSION
+ e4c043cc | SUBMISSION_JUDGE | COMPLETED | SUBMISSION
+ 2a709448 | SUBMISSION_JUDGE | COMPLETED | SUBMISSION
+(4 rows)
+
+  sha256_prefix   | detected_complexity | target_complexity |  model_version  
+------------------+---------------------+-------------------+-----------------
+ bb69c13d28f6f846 | O(N^2)              | O(N log N)        | mock-fixture-v1
+(1 row)
+
+=== [11] Real Redis 7 Streams State Proof ===
+XLEN verify_jobs = 1
