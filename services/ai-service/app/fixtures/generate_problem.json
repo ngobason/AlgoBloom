@@ -1,0 +1,48 @@
+{
+  "slug": "trimming-the-garden",
+  "title": "Trimming the Garden",
+  "statement_md": "A row of N plants has heights h_1, h_2, ..., h_N. You may remove any plants you like.\nAfter removal, the remaining plants (in their original order) must have strictly\nincreasing heights. Find the minimum number of plants to remove.\n",
+  "input_format_md": "The first line contains N. The second line contains N integers h_1 ... h_N.\n",
+  "output_format_md": "Print one integer, the minimum number of removed plants.",
+  "constraints_md": "1 <= N <= 100000, 1 <= h_i <= 10^9.\n",
+  "target_complexity": "O(N log N)",
+  "sample_cases": [
+    {
+      "input": "6\n3 1 4 1 5 9\n",
+      "output": "2\n",
+      "explanation": "Keep 1 4 5 9 (or 3 4 5 9); two plants are removed."
+    },
+    {
+      "input": "5\n5 4 3 2 1\n",
+      "output": "4\n"
+    }
+  ],
+  "subtask_tiers": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "points": 20,
+      "time_limit_ms": 2000
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "points": 20,
+      "time_limit_ms": 2000
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "points": 30,
+      "time_limit_ms": 2000
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "points": 30,
+      "time_limit_ms": 2000
+    }
+  ],
+  "generator_code": "import random\nimport sys\n\ndef main() -> None:\n    n, seed = int(sys.argv[1]), int(sys.argv[2])\n    rng = random.Random(seed)\n    print(n)\n    print(\" \".join(str(rng.randint(1, 10**9)) for _ in range(n)))\n\nif __name__ == \"__main__\":\n    main()\n",
+  "reference_solution_cpp": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<long long> tails;\n    for (int i = 0; i < n; ++i) {\n        long long x; cin >> x;\n        auto it = lower_bound(tails.begin(), tails.end(), x);\n        if (it == tails.end()) tails.push_back(x); else *it = x;\n    }\n    cout << n - (long long)tails.size() << \"\\n\";\n}\n"
+}

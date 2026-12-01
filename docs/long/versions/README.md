@@ -5,7 +5,7 @@
 | Mốc | Nhánh | Bàn giao bắt buộc |
 |---|---|---|
 | T12 | `docs/w12-long-ai-design` | Thiết kế, chốt công nghệ, API examples và evidence #3 |
-| T13 | `feat/w13-long-ai-service` | Runtime P0 #11/#12, test cơ bản và tích hợp backend/DB thật |
+| T13 | `feat/w13-long-ai-service` | Runtime P0 #11/#12, test cơ bản và tích hợp backend/DB thật ([chi tiết](w13.md)) |
 | T14 | `feat/w14-long-ai-integration` | MVP hoàn chỉnh, integration/regression, môi trường demo tái hiện |
 | T15 | `chore/w15-long-ai-quality-release` | Security/performance/lifecycle/quickstart và final evidence |
 
