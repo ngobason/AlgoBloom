@@ -12,17 +12,27 @@ type APIHandler struct {
 	tokens                 *auth.TokenManager
 	refreshStore           auth.RefreshStore
 	queries                QueryService
+	orch                   OrchestrationService
 	problemGenerateHandler http.Handler
 }
 
 // NewAPIHandler constructs an APIHandler with required auth and query dependencies.
 func NewAPIHandler(users UserRepository, tokens *auth.TokenManager, refreshStore auth.RefreshStore, queries QueryService) *APIHandler {
-	return &APIHandler{
+	h := &APIHandler{
 		users:        users,
 		tokens:       tokens,
 		refreshStore: refreshStore,
 		queries:      queries,
 	}
+	if orch, ok := queries.(OrchestrationService); ok {
+		h.orch = orch
+	}
+	return h
+}
+
+// SetOrchestrationService attaches async orchestration handlers explicitly.
+func (h *APIHandler) SetOrchestrationService(orch OrchestrationService) {
+	h.orch = orch
 }
 
 // SetProblemGenerateHandler registers the downstream handler for POST /api/v1/problems/generate.
@@ -50,7 +60,16 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 		mux.Handle("GET /api/v1/submissions/{submissionId}", requireAuth(http.HandlerFunc(h.handleGetSubmissionByID)))
 	}
 
+	if h.orch != nil {
+		mux.Handle("POST /api/v1/submissions", requireAuth(http.HandlerFunc(h.handleCreateSubmission)))
+		mux.Handle("POST /api/v1/submissions/{submissionId}/analyze", requireAuth(http.HandlerFunc(h.handleAnalyzeSubmission)))
+		mux.Handle("GET /api/v1/jobs/{jobId}", requireAuth(http.HandlerFunc(h.handleGetJobByID)))
+	}
+
 	genHandler := h.problemGenerateHandler
+	if genHandler == nil && h.orch != nil {
+		genHandler = http.HandlerFunc(h.handleGenerateProblem)
+	}
 	if genHandler == nil {
 		genHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, r, http.StatusNotImplemented, ErrCodeInternalError, "Problem generation endpoint is not wired yet.", nil)

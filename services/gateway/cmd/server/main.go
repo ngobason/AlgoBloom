@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/auth"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/handler"
+	gwredis "github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/redis"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/service"
 )
@@ -45,6 +47,9 @@ func main() {
 	autoMigrate := envBoolOrDefault("AUTO_MIGRATE", true)
 	seedDB := envBoolOrDefault("SEED_DB", true)
 	corsOrigins := envOrDefault("CORS_ALLOWED_ORIGINS", "*")
+	aiServiceURL := envOrDefault("AI_SERVICE_URL", "http://ai-service:8001")
+	internalAPIKey := os.Getenv("INTERNAL_API_KEY")
+	consumerName := envOrDefault("REDIS_CONSUMER_NAME", "gateway-1")
 
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer startupCancel()
@@ -76,15 +81,33 @@ func main() {
 		log.Fatalf("[gateway] redis connection error: %v", err)
 	}
 
+	broker := gwredis.NewStreamBroker(redisClient)
+	if err := broker.EnsureConsumerGroups(startupCtx); err != nil {
+		log.Fatalf("[gateway] redis consumer group error: %v", err)
+	}
+
 	tokenManager, err := auth.NewTokenManager(jwtSecret, accessTTL, refreshTTL)
 	if err != nil {
 		log.Fatalf("[gateway] token manager configuration error: %v", err)
 	}
 
 	store := repo.NewStore(pool)
-	orch := service.NewOrchestrator(store)
+	aiClient := service.NewHTTPAIClient(aiServiceURL, internalAPIKey, 30*time.Second)
+	orch := service.NewOrchestrator(store).WithOrchestration(store, broker, aiClient)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
 	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
+
+	consumerCtx, consumerCancel := context.WithCancel(context.Background())
+	var consumerWG sync.WaitGroup
+	consumerWG.Add(2)
+	go func() {
+		defer consumerWG.Done()
+		broker.RunVerifyResultsConsumer(consumerCtx, consumerName, orch.HandleVerifyResult)
+	}()
+	go func() {
+		defer consumerWG.Done()
+		broker.RunJudgeResultsConsumer(consumerCtx, consumerName, orch.HandleJudgeResult)
+	}()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", makeHealthHandler(store, redisClient))
@@ -109,11 +132,14 @@ func main() {
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
 
+	consumerCancel()
+
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("[gateway] shutdown error: %v", err)
 	}
+	consumerWG.Wait()
 }
 
 func makeHealthHandler(store *repo.Store, redisClient *goredis.Client) http.HandlerFunc {
