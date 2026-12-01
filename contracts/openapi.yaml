@@ -173,6 +173,29 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke a refresh token and end the current session
+      operationId: logoutUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            example:
+              refresh_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mock-teacher-refresh
+      responses:
+        '204':
+          description: Refresh token revoked successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/tags:
     get:
       tags: [Tags]
@@ -257,6 +280,8 @@ paths:
                     tle_count: 2
                     wa_count: 1
                     mastery_score: 0.4
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -433,6 +458,8 @@ paths:
                 updated_at: '2026-11-24T08:31:12Z'
         '304':
           description: Not Modified (client ETag matches current problem version)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -697,6 +724,8 @@ paths:
                 judged_at: '2026-11-24T09:00:07Z'
         '304':
           description: Not Modified (client ETag matches current submission version)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
