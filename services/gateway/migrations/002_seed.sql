@@ -1,11 +1,11 @@
 -- AlgoBloom Development Seed Data (Migration 002)
--- NOTE: Demo password hashes below are placeholders. Replace with real bcrypt/argon2 hashes in W13 auth setup.
+-- Local development seed users use real bcrypt (cost 10) hashes (plaintext passwords are never committed).
 
 -- 1. Seed Demo Teacher & Student
 INSERT INTO users (id, email, password_hash, full_name, role)
 VALUES
-    ('11111111-1111-4111-8111-111111111111', 'teacher.lan@algobloom.edu.vn', '$2a$10$REPLACE_WITH_REAL_BCRYPT_HASH_TEACHER', 'Tran Thi Lan', 'TEACHER'),
-    ('11111111-1111-4111-8111-111111111112', 'student.minh@algobloom.edu.vn', '$2a$10$REPLACE_WITH_REAL_BCRYPT_HASH_STUDENT', 'Nguyen Van Minh', 'STUDENT')
+    ('11111111-1111-4111-8111-111111111111', 'teacher.lan@algobloom.edu.vn', '$2a$10$YcLSdsxspjg8OJIV2VGqnutvSTx5WgPz1Lf4Ya0IYlBaX1PiN0SJW', 'Tran Thi Lan', 'TEACHER'),
+    ('11111111-1111-4111-8111-111111111112', 'student.minh@algobloom.edu.vn', '$2a$10$AQYDpFYcZ76ArdjkFOa5W.Y8QkK.sBIYPLfUuaV2eoV.kXhJ8C5ky', 'Nguyen Van Minh', 'STUDENT')
 ON CONFLICT (email) DO NOTHING;
 
 -- 2. Seed Codeforces-Style Algorithmic Tags
