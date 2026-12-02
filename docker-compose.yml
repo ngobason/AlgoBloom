@@ -70,8 +70,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-3600}
       JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:8080,*}
       AI_SERVICE_URL: http://ai-service:8001
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-only-internal-api-key}
+      AI_GENERATE_TIMEOUT_SECONDS: ${AI_GENERATE_TIMEOUT_SECONDS:-320}
+      AI_ANALYZE_TIMEOUT_SECONDS: ${AI_ANALYZE_TIMEOUT_SECONDS:-60}
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
     depends_on:
@@ -125,6 +128,11 @@ services:
       MOCK_AI: ${MOCK_AI:-true}
       MAX_RETRIES: ${MAX_RETRIES:-3}
       BASE_BACKOFF_MS: ${BASE_BACKOFF_MS:-1000}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
     networks:
       - ai_net
     restart: unless-stopped
@@ -139,6 +147,7 @@ services:
       WORKER_MODE: verify
       REDIS_ADDR: redis:6379
       PROBLEMS_DIR: /data/problems
+      VERIFY_CASES_PER_TIER: ${VERIFY_CASES_PER_TIER:-3}
     cap_add:
       - SYS_PTRACE
     security_opt:

@@ -1,7 +1,7 @@
 # Stage 1: Build stateless Go Redis Streams worker binary
 FROM golang:1.22-alpine AS builder
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /judge-worker ./cmd/worker
@@ -25,5 +25,6 @@ USER judge
 ENV WORKER_MODE=judge
 ENV PROBLEMS_DIR=/data/problems
 ENV DMOJ_JUDGE_CONFIG=/etc/algobloom/judge.yml
+ENV VERIFY_CASES_PER_TIER=3
 
 ENTRYPOINT ["/usr/local/bin/judge-worker"]

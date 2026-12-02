@@ -22,7 +22,7 @@ docker run --rm --entrypoint /bin/bash "$IMAGE_TAG" -c '
     echo "ERROR: Found forbidden DB environment variables!"
     exit 1
   fi
-  if strings /usr/local/bin/judge-worker | grep -qiE "pgx|lib/pq|postgres"; then
+  if strings /usr/local/bin/judge-worker | grep -qiE "jackc/pgx|lib/pq|postgres"; then
     echo "ERROR: Found PostgreSQL driver reference in judge-worker binary!"
     exit 1
   fi

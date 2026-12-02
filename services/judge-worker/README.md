@@ -5,7 +5,7 @@ Owner: **Nam** (`@thep1ckaxe91`) — Judge Infra & Redis Broker
 ## Responsibilities
 - Pull-based competing consumer reading jobs from Redis Streams (`XREADGROUP` / `XACK`) — **NO HTTP load balancer**.
 - Executes untrusted code and test generators inside `dmoj/judge-small` (`dmoj-cli` + `cptbox`).
-- **Zero Database Credentials:** Never connects to PostgreSQL, contains no PostgreSQL drivers or DB env vars, and runs on isolated `broker_net` (`internal: true`). Communicates exclusively via Redis Streams defined in `contracts/redis-schemas.json`.
+- **Zero Database Credentials:** Never connects to PostgreSQL, contains no PostgreSQL drivers (`go.mod` only imports `go-redis/v9` and `yaml.v3`), and runs on isolated `broker_net` (`internal: true`). Communicates exclusively via Redis Streams defined in `contracts/redis-schemas.json`.
 
 ## Operating Modes & Volume Permissions
 | `WORKER_MODE` | Consumes Stream | Produces Stream | `/data/problems` Mount |
@@ -13,23 +13,31 @@ Owner: **Nam** (`@thep1ckaxe91`) — Judge Infra & Redis Broker
 | `verify` | `verify_jobs` (`cg_verify_workers`) | `verify_results` | `:rw` (writes generated 4-tier test suites + `init.yml` + `data.zip`) |
 | `judge` | `judge_jobs` (`cg_judge_workers`) | `judge_results` | `:ro` (read-only judging against verified test suites) |
 
-## Issue #8 Spike Verification Findings (`dmoj/judge-small:latest` + `cptbox`)
-Verified directly via `./scripts/verify-cptbox-spike.sh`:
-1. **Image & User:** `dmoj/judge-small:latest` (Debian 8 jessie, 588 MB) runs as non-root `uid=999(judge)`. `/data/problems` is pre-created and owned by `judge:judge` in `Dockerfile` so named Docker volumes work cleanly in both `:rw` and `:ro` modes.
-2. **Required Docker Flags:** Keep `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined` (applied in `docker-compose.yml`) so `cptbox` (`ptrace` + `Shocker` watchdog + `setrlimit`) works consistently across both Docker Desktop and strict native Linux seccomp/AppArmor kernels.
-3. **Problem Discovery Config (`judge.yml`):** `dmoj/judgeenv.py` treats a string `problem_storage_root` as a directory of subdirectories; setting `problem_storage_root: [/data/problems]` as a **YAML list** is required so `dmoj-cli` discovers `/data/problems/<problem_id>/init.yml` directly.
-4. **Compiler & Language Mapping Constraint (Important for #9 / #10):**
-   - `dmoj/judge-small:latest` ships **`g++ 4.9.2`** (`CPP11` / `CPP14` executors, `#include <bits/stdc++.h>` works) and **`Python 3.4.2`** (`PY3` executor).
-   - `-std=c++17` / `-std=c++20` flags are **not** supported by `g++ 4.9.2` (`unrecognized command line option`).
-   - Action for #9/#10: map `python3 -> PY3`, and map `cpp17`/`cpp20` either to `CPP14` (if compatible) or upgrade the C++ toolchain/executor inside `Dockerfile` if strict C++17/20 syntax is required.
-5. **Zero DB Isolation:** Confirmed image binary + container environment contain zero `PG*` / `DATABASE_URL` / `postgres` symbols or credentials.
+## Package Structure
+- `cmd/worker/main.go`: Graceful-shutdown (`SIGINT`/`SIGTERM`) worker entrypoint switching cleanly between `verify` and `judge` modes.
+- `internal/contracts/`: Wire-exact JSON structs & validators matching `contracts/redis-schemas.json` (including path-traversal protection on `problem_id`).
+- `internal/broker/`: Generic Redis Streams worker loop (`XGROUP CREATE MKSTREAM`, startup PEL drain `0-0`, `XREADGROUP`, poison-entry protection, `XADD` result strictly before `XACK`).
+- `internal/runner/`: Deterministic `dmoj-cli --no-ansi` output parser (`AC`, `WA`, `TLE`, `MLE`, `RE`/`RTE`, `CE` with `compiler_output`, `IE`), DMOJ `init.yml` builder, and `cptbox` execution wrapper.
+- `internal/verify/`: Issue `#9` handler — executes `generator.py <max_n> <seed>` across all tiers, compiles & runs `reference.cpp` to create `.out` files, atomically stages `init.yml` + `data.zip`, and self-verifies `reference.cpp` inside `cptbox` (`AC` on all tiers required).
+- `internal/judge/`: Issue `#10` handler — validates `:ro` testdata presence, grades student code in `cptbox`, and emits tiered `subtask_timings[]`.
 
-## Self-Test (`Issue #8`)
+## Compiler & Language Mapping (W14 Option A Trade-off)
+- `dmoj/judge-small:latest` (Debian 8 jessie) ships **`g++ 4.9.2`** (`CPP11`/`CPP14`, `#include <bits/stdc++.h>`) and **`Python 3.4.2`** (`PY3`).
+- In Week 14, `runner.MapLanguageToDMOJ` maps `cpp17` / `cpp20` / `cpp14` → `CPP14` and `python3` → `PY3` so `cptbox` remains rock-solid without rebuilding DMOJ's C++ sandbox extension. Upgrading the base image to `g++ 12` for native C++20 syntax is tracked as a post-MVP hardening option.
+
+## Testing & Verification
 ```bash
+# 1. Unit tests with race detector & coverage (no Docker required)
+cd services/judge-worker && go vet ./... && go test -v -race -cover ./...
+
+# 2. Docker cptbox sandbox & Zero-DB security audit (#8)
 ./scripts/verify-cptbox-spike.sh
+
+# 3. Full-stack live MVP E2E (#9 + #10 + Gateway + Postgres + Redis + AI)
+./scripts/verify-full-mvp.sh
 ```
 
-## Week 13 Implementation Checklist
+## Implementation Checklist
 - [x] **#8:** Verify `dmoj/judge-small` Docker build & `cptbox` execution (`AC`, `TLE`, `CE`, `PY3`) + ZERO DB credentials.
-- [ ] **#9:** Implement `verify_jobs -> verify_results` pipeline (`generator.py` across $N \in \{10^2, 10^3, 10^4, 10^5\}$, `init.yml` + `data.zip`, verify `reference.cpp` gets `AC` on all 4 tiers).
-- [ ] **#10:** Implement `judge_jobs -> judge_results` pipeline (invoke `dmoj` / `cptbox`, collect tiered `subtask_timings[]`, fail fast on `CE` with `compiler_output`).
+- [x] **#9:** Implement `verify_jobs -> verify_results` pipeline (`generator.py` across 4 tiers, atomic `init.yml` + `data.zip`, `cptbox` self-verification of `reference.cpp`).
+- [x] **#10:** Implement `judge_jobs -> judge_results` pipeline (invoke `dmoj-cli` / `cptbox` on `:ro` mount, collect tiered `subtask_timings[]`, fast-fail `CE` with `compiler_output`).
