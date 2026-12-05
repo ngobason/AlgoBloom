@@ -57,7 +57,7 @@ Gateway should map any code it does not recognise by HTTP status (4xx/5xx → pu
 - Delay is `BASE_BACKOFF_MS * 2^attempt` with full jitter. A valid `Retry-After` is honoured if it fits the remaining deadline; otherwise the service stops early.
 - Provider `429`, transient `5xx` (`500/502/503/504`, as the provider recommends) and connection errors (incl. a 5 s connect timeout) are retried. Provider `400/401/403/404`, misconfiguration and our own auth/validation errors are never retried.
 - Invalid model output is not re-asked in P0 (to save quota); it returns `502` with `retryable: true`.
-- Each request has a total deadline: `ANALYZE_DEADLINE_MS` (default 25000, because `/analyze` is a synchronous public call) and `GENERATE_DEADLINE_MS` (default 90000, an async job). Gateway's HTTP client timeout must exceed these by a margin.
+- Each request has a total deadline: `ANALYZE_DEADLINE_MS` (default 45000, because `/analyze` is a synchronous public call) and `GENERATE_DEADLINE_MS` (default 300000, an async job). Gateway's HTTP client timeout must exceed these by a margin.
 
 ## Run, test and build (#11)
 Requires [uv](https://docs.astral.sh/uv/); dependencies are pinned in `uv.lock` and installed into a local `.venv`, never globally.
@@ -81,7 +81,7 @@ saturated. Each worker has its own Gemini HTTP client and caches, and any per-pr
 later would multiply by N. Provider quota must be protected by Gateway (per-user limits, `ai_cache`)
 and `MAX_RETRIES`, not per worker. The container validates config before uvicorn starts
 (`python -m app.preflight`), so a bad config exits with code 3 instead of respawning workers.
-Compose should set `stop_grace_period` above `GENERATE_DEADLINE_MS` (90 s) if in-flight generate
+Compose should set `stop_grace_period` above `GENERATE_DEADLINE_MS` (300 s) if in-flight generate
 requests must finish on shutdown.
 
 Load test (closed loop, N workers back to back; prints p50/p95/p99, throughput, error rate and the run conditions):

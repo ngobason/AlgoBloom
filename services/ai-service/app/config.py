@@ -47,8 +47,8 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=524_288, ge=1_024)
 
     # Total per-request budget, retries included.
-    analyze_deadline_ms: int = Field(default=25_000, ge=1_000)
-    generate_deadline_ms: int = Field(default=90_000, ge=1_000)
+    analyze_deadline_ms: int = Field(default=45_000, ge=1_000)
+    generate_deadline_ms: int = Field(default=300_000, ge=1_000)
 
     @field_validator("gemini_thinking_level", "gemini_max_output_tokens", mode="before")
     @classmethod

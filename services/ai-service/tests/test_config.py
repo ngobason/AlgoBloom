@@ -97,7 +97,7 @@ def test_invalid_thinking_level_rejected():
 def test_defaults_match_env_example():
     s = Settings(internal_api_key="k", _env_file=None)
     assert (s.port, s.max_retries, s.base_backoff_ms) == (8001, 3, 1000)
-    assert (s.analyze_deadline_ms, s.generate_deadline_ms) == (25_000, 90_000)
+    assert (s.analyze_deadline_ms, s.generate_deadline_ms) == (45_000, 300_000)
     assert s.mock_ai is True
 
 
