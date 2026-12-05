@@ -1,6 +1,6 @@
 # Test report — AI Pedagogical Service
 
-Ngày: 01/12/2026. Nhánh `feat/w14-long-ai-quality` (đã push, chưa mở PR). Lệnh: `cd services/ai-service && uv run pytest -q --cov`.
+Ngày: 01/12/2026, chạy lại 06/12 tại `0c146e6`. Nhánh `feat/w14-long-ai-quality` (PR #48). Lệnh: `cd services/ai-service && uv run pytest -q --cov`.
 
 ## 1. Kết quả
 
@@ -52,7 +52,7 @@ Ngoài pytest:
 ## 3. Chưa kiểm thử
 
 - **Model thật (đã gọi live 30/11–01/12):** kết quả ở `services/ai-service/evaluation/results/` (xem `README.md` trong đó). Header `x-goog-api-key`, `responseJsonSchema` có `anyOf` ở gốc và prompt injection (3 ca) đã kiểm tra. `gemini-3.8-flash` trên Gemini Free Tier trả 403/429/503 nên các lần chạy 3.8 đi qua OpenRouter. Còn thiếu: hai người chấm `hint-review.csv`. Với 27 ca, 27/27 đúng chỉ cho cận dưới khoảng 87,5% (Wilson 95%); muốn chứng minh tỉ lệ đúng khoảng 99% cần khoảng 300 ca.
-- **Tích hợp Gateway → AI → Judge:** Gateway chưa gọi AI service; chưa có transcript với DB thật.
+- **Tích hợp Gateway → AI → Judge:** Gateway trên `main` đã gọi AI (#41); chưa có transcript E2E với DB và Judge thật (chờ #47, #45).
 - **Hiệu năng live:** mới có độ trễ từ bộ đánh giá (một request mỗi lần, không tải song song). Analyze có kiểm duyệt: p50 khoảng 10 s, p95 khoảng 30 s, chậm nhất 46 s, vượt deadline cũ 25 s ở 11/81 lời gọi. Generate: p50 146 s, p95 250 s, vượt deadline cũ 90 s. Deadline mới: analyze 45 s (1/81 lời gọi vượt), generate 300 s (không lời gọi nào vượt); timeout Gateway 60 s và 320 s (#45).
 - `404`/`405` (đường dẫn hoặc method không tồn tại) vẫn trả body mặc định của FastAPI (`{"detail": ...}`), không theo envelope lỗi; Gateway chỉ gọi hai endpoint trong hợp đồng nên chưa xử lý.
 - Phần chưa phủ trong `app/` (coverage 98%): nhánh client ngắt kết nối giữa lúc gửi body, nhánh dựng app từ biến môi trường khi khởi động uvicorn, nhánh retry khi deadline đã hết sẵn, nhánh lỗi nạp schema của `preflight`, và vòng sinh lại id phân tách (chỉ chạy khi id trùng nội dung, gần như không xảy ra).
