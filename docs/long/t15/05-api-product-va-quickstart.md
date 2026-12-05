@@ -16,7 +16,7 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 |---|---|---|---|
 | Giáo viên tạo đề | Tỉ lệ đề sinh ra qua được bước kiểm chứng của judge | ≥ 70% ở MVP | Gateway (trạng thái job `PUBLISHED` / `FAILED`) |
 | Học sinh xin gợi ý | Tỉ lệ `502 INVALID_MODEL_OUTPUT` của analyze | < 5% | Access log AI service |
-| Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 25 s) | Access log. Live 30/11: p95 khoảng 30 s, **chưa đạt** |
+| Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 45 s) | Access log. Live 30/11: p95 khoảng 30 s, **chưa đạt** |
 | Tiết kiệm quota | Tỉ lệ cache hit `ai_cache` | ≥ 50% khi cả lớp nộp cùng bài | Gateway |
 | Chất lượng gợi ý | Gợi ý bị đánh giá là "lộ lời giải" khi chấm tay | 0 trên 27 gợi ý của bộ đánh giá | `evaluation/`: hai người chấm độc lập `hint-review.csv`, `--score-review` |
 | Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`). Live 30/11: 7/7, McNemar p = 0,016 (**đạt**) |
@@ -109,7 +109,7 @@ Retry-After: 15
 | `500 INTERNAL_ERROR` | Public `500 INTERNAL_ERROR`; cảnh báo, vì thường là lỗi cấu hình (key hoặc model ID sai) |
 | Mã lạ | Theo HTTP status: 4xx/5xx → public `500 INTERNAL_ERROR` |
 
-Timeout HTTP của Gateway phải lớn hơn deadline của AI service (25 s cho analyze, 90 s cho generate). Không trả nguyên `error.details` ra API public.
+Timeout HTTP của Gateway phải lớn hơn deadline của AI service (45 s cho analyze, 300 s cho generate; Gateway đặt 60 s và 320 s). Không trả nguyên `error.details` ra API public.
 
 ## 4. Luồng tích hợp
 

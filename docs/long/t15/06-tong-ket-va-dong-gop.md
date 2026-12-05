@@ -36,7 +36,7 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 - Bộ đánh giá nhỏ, khoảng tin cậy rộng (±18 điểm trên 27 ca, khoảng ±30 điểm trên nhóm 7 ca), code mẫu sạch và tên bài quen thuộc, nên kết quả chỉ nói về "code chuẩn do nhóm viết", không thay được dữ liệu thật.
 - Bộ lọc gợi ý dựa trên regex: có thể chặn nhầm hoặc bỏ sót cách diễn đạt khác.
 - Đề sinh ra chỉ được kiểm tra hình thức ở AI service; đúng hay sai phụ thuộc bước kiểm chứng ở Judge (của Nam). Nếu lời giải mẫu sai, generator và reference có thể "tự khớp" với nhau (rủi ro R1 trong `t12/01-thiet-ke-ai.md`).
-- Số đo tải chỉ có với mock, client chạy cùng máy. Độ trễ live (một request mỗi lần): analyze có kiểm duyệt p95 khoảng 30 s, chậm nhất 46 s, vượt deadline 25 s ở 11/81 lời gọi; generate p50 146 s, vượt deadline 90 s. Hai deadline chưa chốt; đề xuất timeout của Gateway (Khánh) lớn hơn deadline.
+- Số đo tải chỉ có với mock, client chạy cùng máy. Độ trễ live (một request mỗi lần): analyze có kiểm duyệt p95 khoảng 30 s, chậm nhất 46 s, vượt deadline cũ 25 s ở 11/81 lời gọi; generate p50 146 s, vượt deadline cũ 90 s. Deadline mới 45 s và 300 s (1/81 lời gọi analyze vượt); timeout Gateway 60 s và 320 s (#45).
 - Commit `fe7bd70` (commit kế hoạch T13, đã push) ghi email cá nhân thay vì email noreply của GitHub; các commit khác dùng noreply.
 - Không được gửi code thật của học sinh qua Gemini Free Tier (điều khoản cho phép Google dùng nội dung đó); demo live phải dùng bài mẫu hoặc bản trả phí.
 

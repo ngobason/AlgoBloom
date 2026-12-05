@@ -21,7 +21,7 @@ Phụ thuộc đi một chiều `routes → agents → llm_client`. `routes` kh�
 | Pattern | Ở đâu | Lý do kỹ thuật |
 |---|---|---|
 | **Adapter / Strategy** cho provider | `LLMClient` (`llm_client/base.py`), hai cài đặt `MockLLMClient` và `GeminiClient`; chọn ở `main._default_llm` theo `MOCK_AI` | Đổi provider hoặc chạy offline mà không sửa agent và route; test thay client bằng fake |
-| **Retry với exponential backoff + full jitter, trong một deadline** | `llm_client/retry.py` | Free Tier hay trả 429. Jitter tránh nhiều request retry cùng lúc; deadline giữ `/analyze` (đồng bộ) dưới 25 s; tôn trọng `Retry-After` |
+| **Retry với exponential backoff + full jitter, trong một deadline** | `llm_client/retry.py` | Free Tier hay trả 429. Jitter tránh nhiều request retry cùng lúc; deadline giữ `/analyze` (đồng bộ) dưới 45 s; tôn trọng `Retry-After` |
 | **Validate output không tin cậy** (lớp chống "ô nhiễm" dữ liệu, *anti-corruption layer*) | `agents/base.check`, `schemas.py`, `agents/guards.py` | Output của LLM là dữ liệu không tin cậy. Mọi response đi qua JSON Schema, luật tier và bộ lọc gợi ý trước khi tới Gateway; sai thì `502` thay vì dữ liệu hỏng |
 | **Schema là nguồn sự thật + contract test** | `schemas/*.json` dùng cho cả validate runtime và `openapi.yaml`; `tests/test_contract.py` | Code, spec và mock không lệch nhau; Gateway tích hợp sớm với Prism hoặc `MOCK_AI` cho cùng dữ liệu |
 | **Internal service sau API Gateway** (phía AI đã làm; Gateway chưa gọi) | AI service chỉ nhận request có key nội bộ, không publish cổng ra ngoài | Tách AI (chậm, tốn quota) khỏi API public; Gateway lo auth người dùng, cache, job 202 + polling |
@@ -33,7 +33,7 @@ Phụ thuộc đi một chiều `routes → agents → llm_client`. `routes` kh�
 ## 3. Trade-off
 
 - **Không hỏi lại model khi output sai (phạm vi MVP):** tiết kiệm quota và giữ thời gian dự đoán được; đổi lại một số request trả `502`. Vòng tự sửa thuộc phần mở rộng sau MVP (issue #16).
-- **`/analyze` đồng bộ:** đơn giản cho frontend; đổi lại phải giữ deadline 25 s và Gateway cần timeout lớn hơn.
+- **`/analyze` đồng bộ:** đơn giản cho frontend; đổi lại phải giữ deadline 45 s và Gateway cần timeout lớn hơn (60 s).
 - **Bộ lọc gợi ý bằng regex:** tất định, nhanh, test được; đổi lại có thể chặn nhầm hoặc bỏ sót. Prompt vẫn là lớp kiểm soát chính.
 - **REST thay vì SDK Gemini:** ít phụ thuộc, kiểm soát được header, timeout, proxy và lỗi; đổi lại phải tự theo dõi thay đổi API.
 

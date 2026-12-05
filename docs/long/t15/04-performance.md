@@ -44,10 +44,11 @@ Lần đo sơ bộ trước đó (1 CPU, 1 worker; không lưu file kết quả)
 
 ## 5. Ý nghĩa khi chạy với Gemini thật
 
-- Độ trễ live (30/11, OpenRouter `google/gemini-3.8-flash`, một request mỗi lần, chưa đo tải song song): analyze có kiểm duyệt gợi ý p50 khoảng 10 s, p95 khoảng 30 s, chậm nhất 46 s, 11/81 lời gọi vượt deadline 25 s; sinh đề p50 146 s, p95 250 s, vượt deadline 90 s. Nguồn: `services/ai-service/evaluation/results/README.md`.
+- Độ trễ live (30/11, OpenRouter `google/gemini-3.8-flash`, một request mỗi lần, chưa đo tải song song): analyze có kiểm duyệt gợi ý p50 khoảng 10 s, p95 khoảng 30 s, chậm nhất 46 s, 11/81 lời gọi vượt deadline cũ 25 s (1/81 vượt deadline mới 45 s); sinh đề p50 146 s, p95 250 s, vượt deadline cũ 90 s, dưới deadline mới 300 s. Nguồn: `services/ai-service/evaluation/results/README.md`.
 - Với model thật, mỗi request chờ model nhiều giây; một worker async vẫn phục vụ nhiều request đang chờ cùng lúc, nên số worker không phải nút thắt. Nút thắt sẽ là **quota và độ trễ của Gemini**.
 - Biện pháp đúng chỗ: `ai_cache` ở Gateway (cùng `problem_id` và `source_code_sha256` thì không gọi lại model), rate limit theo người dùng ở Gateway, `GEMINI_THINKING_LEVEL=LOW` để giảm độ trễ, và deadline đã có.
-- Việc còn lại: chốt hai deadline cùng timeout của Gateway; đo tải song song với model thật trong giới hạn chi phí.
+- Deadline đã chốt: analyze 45 s, generate 300 s; timeout Gateway 60 s và 320 s (#45).
+- Việc còn lại: đo tải song song với model thật trong giới hạn chi phí.
 
 ## 6. Cách chạy lại
 

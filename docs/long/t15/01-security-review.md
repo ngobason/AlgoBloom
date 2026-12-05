@@ -45,7 +45,7 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 ## 6. Rate limiting, retry và DoS
 
 - AI service không có rate limit theo người dùng (không biết người dùng); việc này và cache `ai_cache` thuộc Gateway.
-- Gọi provider có retry giới hạn: `MAX_RETRIES=3` (tối đa 4 lần gọi), backoff có jitter, tôn trọng `Retry-After`, không bắt đầu lượt chờ vượt deadline (25 s analyze, 90 s generate). Hết lượt → `503` kèm `Retry-After` để Gateway lùi lại. Bằng chứng: `tests/test_retry.py`.
+- Gọi provider có retry giới hạn: `MAX_RETRIES=3` (tối đa 4 lần gọi), backoff có jitter, tôn trọng `Retry-After`, không bắt đầu lượt chờ vượt deadline (45 s analyze, 300 s generate). Hết lượt → `503` kèm `Retry-After` để Gateway lùi lại. Bằng chứng: `tests/test_retry.py`.
 - Kết nối tới provider có connect timeout 5 s để kết nối treo được retry thay vì ăn hết deadline.
 - Với `WEB_CONCURRENCY=N`, mỗi worker retry độc lập; tổng số lần gọi provider có thể gấp N lần khi quota cạn.
 
