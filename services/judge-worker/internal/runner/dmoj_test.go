@@ -24,8 +24,8 @@ func TestMapLanguageToDMOJ(t *testing.T) {
 		wantErr bool
 	}{
 		{"cpp14", "CPP14", ".cpp", false},
-		{"cpp17", "CPP14", ".cpp", false},
-		{"cpp20", "CPP14", ".cpp", false},
+		{"cpp17", "CPP17", ".cpp", false},
+		{"cpp20", "CPP20", ".cpp", false},
 		{"python3", "PY3", ".py", false},
 		{"rust", "", "", true},
 	}
@@ -126,5 +126,36 @@ Batch #2
 	}
 	if res.SubtaskTimings[1].Status != "RE" {
 		t.Fatalf("expected tier 2 RE, got %s", res.SubtaskTimings[1].Status)
+	}
+}
+
+func TestParseDMOJOutput_ModernFormatAndSkip(t *testing.T) {
+	rawModern := `
+Start grading prob-1/5 in CPP20...
+Batch #1
+  Test case  1 AC [0.002s (0.003s wall) | 3412kb | 2 switches (0 involuntary)]
+Batch #2
+  Test case  2 TLE [1.001s (1.004s wall) | 3500kb | 14 switches (2 involuntary)]
+  Test case  3 --
+Done grading prob-1/5.
+`
+	res := ParseDMOJOutput(rawModern, default4Tiers()[:2])
+	if res.Status != "TLE" || res.Score != 20 {
+		t.Fatalf("expected TLE/20, got %s/%d", res.Status, res.Score)
+	}
+	if res.SubtaskTimings[1].TotalCases != 2 {
+		t.Fatalf("expected 2 cases in batch 2 (with -- skip), got %d", res.SubtaskTimings[1].TotalCases)
+	}
+}
+
+func TestParseDMOJOutput_TruncatedRunFailsClosedToIE(t *testing.T) {
+	rawTruncated := `
+Start grading prob-1/6 in CPP20...
+Batch #1
+  Test case  1 AC [0.002s (0.003s wall) | 3412kb | 2 switches (0 involuntary)]
+`
+	res := ParseDMOJOutput(rawTruncated, default4Tiers())
+	if res.Status != "IE" || res.Score != 0 {
+		t.Fatalf("expected truncated run to fail closed to IE/0, got %s/%d", res.Status, res.Score)
 	}
 }

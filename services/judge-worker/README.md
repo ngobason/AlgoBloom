@@ -21,9 +21,13 @@ Owner: **Nam** (`@thep1ckaxe91`) — Judge Infra & Redis Broker
 - `internal/verify/`: Issue `#9` handler — executes `generator.py <max_n> <seed>` across all tiers, compiles & runs `reference.cpp` to create `.out` files, atomically stages `init.yml` + `data.zip`, and self-verifies `reference.cpp` inside `cptbox` (`AC` on all tiers required).
 - `internal/judge/`: Issue `#10` handler — validates `:ro` testdata presence, grades student code in `cptbox`, and emits tiered `subtask_timings[]`.
 
-## Compiler & Language Mapping (W14 Option A Trade-off)
-- `dmoj/judge-small:latest` (Debian 8 jessie) ships **`g++ 4.9.2`** (`CPP11`/`CPP14`, `#include <bits/stdc++.h>`) and **`Python 3.4.2`** (`PY3`).
-- In Week 14, `runner.MapLanguageToDMOJ` maps `cpp17` / `cpp20` / `cpp14` → `CPP14` and `python3` → `PY3` so `cptbox` remains rock-solid without rebuilding DMOJ's C++ sandbox extension. Upgrading the base image to `g++ 12` for native C++20 syntax is tracked as a post-MVP hardening option.
+## Compiler & Language Mapping (Multi-Arch Lean Image)
+- Multi-stage `debian:trixie-slim` + pinned `DMOJ/judge-server@1245dc4` (`DMOJ_REDIST=1` portable `cptbox` build supporting both `amd64` and `arm64`, `~589 MB` vs `600 MB` legacy `dmoj/judge-small`):
+  - **`g++ (Debian 14.2.0)`:** Native `CPP14`, `CPP17` (`-std=c++17`), and `CPP20` (`-std=c++20`) executors.
+  - **`Python 3.13.5`:** Native `PY3` executor for student submissions and `verify-worker` `generator.py` scripts.
+- Fail-closed guarantees:
+  - Incomplete/truncated `dmoj-cli` runs fail closed to `Status = "IE"` (`Score = 0`) rather than returning partial `AC`.
+  - Internal `IE` diagnostics stay inside worker logs (`compiler_output = null` on Redis); `CE` diagnostics remain surfaced to students.
 
 ## Testing & Verification
 ```bash

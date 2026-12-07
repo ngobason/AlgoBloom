@@ -12,7 +12,7 @@
 - **`frontend/` (Client SPA — React 19 + TypeScript):** `@monaco-editor/react` + **Client-side Tree-sitter WASM Syntax Gate (C++, Python) + Client Formatter (`clang-format`/`ruff` WASM)** (không Backend Full LSP). Giao tiếp duy nhất với Core Gateway qua `/api/v1/*`.
 - **`services/gateway/` (Core Gateway & Orchestrator — Go + PostgreSQL 16 + Redis 7):** Thành phần **duy nhất** sở hữu cơ sở dữ liệu PostgreSQL (7 bảng `public`). Phụ trách JWT/RBAC (`TEACHER`, `STUDENT`), Redis TTL refresh token với `GETDEL` rotation & family revocation, Catalog + weak `ETag`/`304`, Student Weakness Profiler, điều phối tác vụ bất đồng bộ `202 Accepted`, **Server-side Canonicalizer + SHA-256 + `singleflight` + CE Gate (`422`)**, gọi nội bộ tới AI Service và tiêu thụ kết quả từ Redis Streams.
 - **`services/ai-service/` (AI Pedagogical Service — Python FastAPI):** Dịch vụ nội bộ cổng `:8001` (không publish ra host, bảo vệ bởi `X-Internal-API-Key`), JSON Schema validation đầu vào/đầu ra, exponential backoff + full jitter cho `429`/`503` và chế độ giả lập xác định `MOCK_AI=true`.
-- **`services/judge-worker/` (Judge Infra — Go + `dmoj/judge-small` + `cptbox`):** Hai worker kéo job qua Redis Streams (`verify_jobs` → `verify_results`, `judge_jobs` → `judge_results`) dùng `XADD`/`XREADGROUP`/`XACK`. Hoàn toàn stateless, **ZERO database credentials/drivers**, cô lập trên mạng `broker_net` (`internal: true`). Worker xác minh mount `/data/problems:rw`; worker chấm bài chỉ mount `:ro`.
+- **`services/judge-worker/` (Judge Infra — Go + `DMOJ/judge-server@1245dc4` `cptbox`):** Hai worker kéo job qua Redis Streams (`verify_jobs` → `verify_results`, `judge_jobs` → `judge_results`) dùng `XADD`/`XREADGROUP`/`XACK`. Image đa kiến trúc (`debian:trixie-slim`, `GCC 14.2` C++14/17/20, `Python 3.13.5`, `~589 MB`), hoàn toàn stateless, **ZERO database credentials/drivers**, cô lập trên mạng `broker_net` (`internal: true`). Worker xác minh mount `/data/problems:rw`; worker chấm bài chỉ mount `:ro`.
 
 ---
 
@@ -45,6 +45,8 @@ cp .env.example .env
 ```bash
 docker compose --profile full up -d --build --wait
 docker compose --profile full ps
+# Tùy chọn: tạo & tự xác minh testdata cho đề mẫu Longest Increasing Energy Chain (002_seed.sql)
+./scripts/seed-demo-testdata.sh
 ```
 Các endpoint sau khi khởi động:
 - **Core Go Gateway:** `http://localhost:8000` (`GET /health`)

@@ -63,11 +63,11 @@ func TestJudgeHandler_SuccessAndMissingTestdata(t *testing.T) {
 		t.Fatalf("unexpected judge result: %+v", res)
 	}
 
-	// Missing problem directory must return IE instead of crashing or hanging.
+	// Missing problem directory must return IE with nil CompilerOutput (never leak host paths).
 	missingJob := job
 	missingJob.ProblemID = "99999999-9999-4999-8999-999999999999"
 	resMissing := h.Handle(context.Background(), missingJob)
-	if resMissing.Status != "IE" || resMissing.Score != 0 {
-		t.Fatalf("expected IE for missing testdata, got %+v", resMissing)
+	if resMissing.Status != "IE" || resMissing.Score != 0 || resMissing.CompilerOutput != nil {
+		t.Fatalf("expected IE/0 with nil CompilerOutput for missing testdata, got %+v", resMissing)
 	}
 }

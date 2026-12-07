@@ -26,8 +26,8 @@ const (
 
 var (
 	batchHeaderRe = regexp.MustCompile(`^Batch\s+#(\d+)`)
-	testCaseRe    = regexp.MustCompile(`^\s*Test case\s+\d+\s+([A-Z]+)\s+\[([0-9]+(?:\.[0-9]+)?)s\s*\(([0-9]+(?:\.[0-9]+)?)s\)\s*\|\s*(\d+)kb\]`)
-	testSkipRe    = regexp.MustCompile(`^\s*Test case\s+\d+\s+(?:---|SK(?:\s|$))`)
+	testCaseRe    = regexp.MustCompile(`^\s*Test case\s+\d+\s+([A-Z]+)\s+\[([0-9]+(?:\.[0-9]+)?)s\s*\(([0-9]+(?:\.[0-9]+)?)s(?:\s+wall)?\)\s*\|\s*(\d+)kb(?:\s*\|[^\]]*)?\]`)
+	testSkipRe    = regexp.MustCompile(`^\s*Test case\s+\d+\s+(?:--+|SC|SK)(?:\s|$)`)
 )
 
 // GradeRequest defines inputs for executing one submission inside dmoj-cli + cptbox.
@@ -56,12 +56,15 @@ type Grader interface {
 	Grade(ctx context.Context, req GradeRequest) (ParsedRun, error)
 }
 
-// MapLanguageToDMOJ maps AlgoBloom API language identifiers to dmoj/judge-small executor IDs.
-// Note (W14 Option A): dmoj/judge-small ships g++ 4.9.2 (max -std=c++14), so cpp17/cpp20 map to CPP14.
+// MapLanguageToDMOJ maps AlgoBloom API language identifiers to modern DMOJ/judge-server executor IDs.
 func MapLanguageToDMOJ(lang string) (dmojLang string, ext string, err error) {
 	switch strings.ToLower(strings.TrimSpace(lang)) {
-	case "cpp14", "cpp17", "cpp20":
+	case "cpp14":
 		return "CPP14", ".cpp", nil
+	case "cpp17":
+		return "CPP17", ".cpp", nil
+	case "cpp20":
+		return "CPP20", ".cpp", nil
 	case "python3":
 		return "PY3", ".py", nil
 	default:
@@ -275,6 +278,17 @@ func ParseDMOJOutput(raw string, tiers []contracts.SubtaskTierPayload) ParsedRun
 		})
 	}
 
+	// Fail closed if dmoj-cli terminated early before grading all configured subtask tiers.
+	if len(sortedTiers) > 0 && len(keys) < len(sortedTiers) {
+		res.Status = "IE"
+		res.Score = 0
+		res.MaxTimeMS = maxTimeMS
+		res.MaxMemoryKB = maxMemoryKB
+		res.SubtaskTimings = timings
+		res.CompilerOutput = fmt.Sprintf("incomplete judge output: parsed %d of %d subtask tiers", len(keys), len(sortedTiers))
+		return res
+	}
+
 	if totalScore > 100 {
 		totalScore = 100
 	}
@@ -349,7 +363,7 @@ func NewDMOJExecutor(configPath string) *DMOJExecutor {
 	return &DMOJExecutor{
 		CLIBinary:  "dmoj-cli",
 		ConfigPath: configPath,
-		Executors:  "CPP11,CPP14,PY3",
+		Executors:  "CPP14,CPP17,CPP20,PY3",
 	}
 }
 
@@ -407,7 +421,7 @@ func (e *DMOJExecutor) Grade(ctx context.Context, req GradeRequest) (ParsedRun, 
 	raw := combined.String()
 	parsed := ParseDMOJOutput(raw, req.SubtaskTiers)
 
-	if runErr != nil && parsed.Status == "IE" && len(parsed.SubtaskTimings) == 0 {
+	if runErr != nil && parsed.Status != "CE" && (parsed.Status == "IE" || !strings.Contains(raw, "Done grading ")) {
 		return parsed, fmt.Errorf("dmoj-cli execution failed: %w (output: %s)", runErr, truncateStr(raw, 512))
 	}
 	return parsed, nil

@@ -123,11 +123,18 @@ services:
     environment:
       PORT: "8001"
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-only-internal-api-key}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       MOCK_AI: ${MOCK_AI:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-3.8-flash}
+      HINT_REVIEW: ${HINT_REVIEW:-true}
+      ANALYZE_DEADLINE_MS: ${ANALYZE_DEADLINE_MS:-45000}
+      GENERATE_DEADLINE_MS: ${GENERATE_DEADLINE_MS:-300000}
       MAX_RETRIES: ${MAX_RETRIES:-3}
       BASE_BACKOFF_MS: ${BASE_BACKOFF_MS:-1000}
+    stop_grace_period: 320s
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
       interval: 10s

@@ -127,10 +127,11 @@ summary = [(t["tier"], t["status"], t["time_ms"]) for t in timings]
 print(f"OK: O(N^2) graded live -> status={st} score={sc} tiers={summary}")
 '
 
-# 5b. O(N log N) solution -> must get AC (100)!
+# 5b. O(N log N) C++20 solution (with real C++20 syntax) -> must get AC (100)!
 CODE_AC='#include <bits/stdc++.h>
+#include <compare>
 using namespace std;
-int main(){ios::sync_with_stdio(false);cin.tie(NULL);int n;if(!(cin>>n))return 0;vector<long long> t;for(int i=0;i<n;i++){long long x;cin>>x;auto it=lower_bound(t.begin(),t.end(),x);if(it==t.end())t.push_back(x);else *it=x;}cout<<n-(long long)t.size()<<"\n";}'
+int main(){ios::sync_with_stdio(false);cin.tie(NULL);int n;if(!(cin>>n))return 0;auto cmp=(n<=>0);vector<long long> t;for(int i=0;i<n;i++){long long x;cin>>x;auto it=lower_bound(t.begin(),t.end(),x);if(it==t.end())t.push_back(x);else *it=x;}if(cmp>=0)cout<<n-(long long)t.size()<<"\n";}'
 SUB_AC_PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"problem_id":sys.argv[1],"language":"cpp20","source_code":sys.argv[2]}))' "$PROB_ID" "$CODE_AC")
 SUB_AC_RESP=$(curl -sf -X POST "$GATEWAY_URL/api/v1/submissions" -H "Authorization: Bearer $S_TOKEN" -H "Content-Type: application/json" -d "$SUB_AC_PAYLOAD")
 SUB_AC_ID=$(echo "$SUB_AC_RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["submission_id"])')
@@ -144,10 +145,39 @@ st = d["status"]
 sc = d["score"]
 mx = d["max_time_ms"]
 assert st == "AC" and sc == 100, f"Expected AC/100, got {d}"
-print(f"OK: O(N log N) graded live -> status={st} score={sc} max_ms={mx}")
+print(f"OK: O(N log N) C++20 graded live -> status={st} score={sc} max_ms={mx}")
 '
 
-# 5c. Broken syntax -> CE -> analyze blocked with 422!
+# 5c. Python 3.13 solution (with f-string) -> must get AC (100)!
+CODE_PY='import bisect, sys
+data = sys.stdin.buffer.read().split()
+n = int(data[0])
+t = []
+for tok in data[1:1 + n]:
+    x = int(tok)
+    idx = bisect.bisect_left(t, x)
+    if idx == len(t):
+        t.append(x)
+    else:
+        t[idx] = x
+print(f"{n - len(t)}")'
+SUB_PY_PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"problem_id":sys.argv[1],"language":"python3","source_code":sys.argv[2]}))' "$PROB_ID" "$CODE_PY")
+SUB_PY_RESP=$(curl -sf -X POST "$GATEWAY_URL/api/v1/submissions" -H "Authorization: Bearer $S_TOKEN" -H "Content-Type: application/json" -d "$SUB_PY_PAYLOAD")
+SUB_PY_ID=$(echo "$SUB_PY_RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["submission_id"])')
+SUB_PY_JOB=$(echo "$SUB_PY_RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["job_id"])')
+poll_job "$S_TOKEN" "$SUB_PY_JOB" 90 >/dev/null
+PY_SUB=$(curl -sf -H "Authorization: Bearer $S_TOKEN" "$GATEWAY_URL/api/v1/submissions/$SUB_PY_ID")
+echo "$PY_SUB" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+st = d["status"]
+sc = d["score"]
+mx = d["max_time_ms"]
+assert st == "AC" and sc == 100, f"Expected Python3 AC/100, got {d}"
+print(f"OK: O(N log N) Python 3.13 graded live -> status={st} score={sc} max_ms={mx}")
+'
+
+# 5d. Broken syntax -> CE -> analyze blocked with 422!
 SUB_CE_RESP=$(curl -sf -X POST "$GATEWAY_URL/api/v1/submissions" -H "Authorization: Bearer $S_TOKEN" -H "Content-Type: application/json" \
   -d "{\"problem_id\":\"$PROB_ID\",\"language\":\"cpp20\",\"source_code\":\"int main(){ broken_syntax }\"}")
 SUB_CE_ID=$(echo "$SUB_CE_RESP" | python3 -c 'import sys,json; print(json.load(sys.stdin)["submission_id"])')

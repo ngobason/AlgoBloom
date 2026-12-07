@@ -3,6 +3,7 @@ package judge
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -35,8 +36,9 @@ func (h *Handler) Handle(ctx context.Context, job contracts.JudgeJobMessage) con
 		nowFn = time.Now
 	}
 
-	ieResult := func(msg string) contracts.JudgeResultMessage {
-		out := msg
+	// Security boundary: log internal IE diagnostics privately; never expose container paths to students.
+	ieResult := func(internalMsg string) contracts.JudgeResultMessage {
+		log.Printf("[judge-worker] IE job=%s sub=%s problem=%s: %s", job.JobID, job.SubmissionID, job.ProblemID, internalMsg)
 		return contracts.JudgeResultMessage{
 			JobID:          job.JobID,
 			SubmissionID:   job.SubmissionID,
@@ -46,7 +48,7 @@ func (h *Handler) Handle(ctx context.Context, job contracts.JudgeJobMessage) con
 			MaxTimeMS:      0,
 			MaxMemoryKB:    0,
 			SubtaskTimings: []contracts.SubtaskTimingPayload{},
-			CompilerOutput: &out,
+			CompilerOutput: nil,
 			CompletedAt:    nowFn().UTC().Format(time.RFC3339),
 		}
 	}
@@ -80,7 +82,19 @@ func (h *Handler) Handle(ctx context.Context, job contracts.JudgeJobMessage) con
 	if timings == nil {
 		timings = []contracts.SubtaskTimingPayload{}
 	}
-	comp := parsed.CompilerOutput
+	if parsed.Status == "IE" {
+		reason := parsed.CompilerOutput
+		if reason == "" {
+			reason = "judge runner returned IE"
+		}
+		return ieResult(reason)
+	}
+
+	var compPtr *string
+	if parsed.Status == "CE" && parsed.CompilerOutput != "" {
+		comp := parsed.CompilerOutput
+		compPtr = &comp
+	}
 
 	return contracts.JudgeResultMessage{
 		JobID:          job.JobID,
@@ -91,7 +105,7 @@ func (h *Handler) Handle(ctx context.Context, job contracts.JudgeJobMessage) con
 		MaxTimeMS:      parsed.MaxTimeMS,
 		MaxMemoryKB:    parsed.MaxMemoryKB,
 		SubtaskTimings: timings,
-		CompilerOutput: &comp,
+		CompilerOutput: compPtr,
 		CompletedAt:    nowFn().UTC().Format(time.RFC3339),
 	}
 }

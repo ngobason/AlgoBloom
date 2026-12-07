@@ -183,7 +183,7 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 	// 4. Self-verify reference_solution_cpp inside cptbox via dmoj-cli across all tiers.
 	parsed, gradeErr := h.Grader.Grade(ctx, runner.GradeRequest{
 		ProblemID:     job.ProblemID,
-		Language:      "cpp14",
+		Language:      "cpp20",
 		SourceCode:    job.ReferenceSolutionCPP,
 		TimeLimitMS:   job.TimeLimitMS,
 		MemoryLimitMB: job.MemoryLimitMB,
@@ -308,7 +308,7 @@ func (b *LocalTestCaseBuilder) CompileReference(ctx context.Context, srcPath, bi
 	runCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(runCtx, b.GPPBin, "-O2", "-std=c++14", srcPath, "-o", binPath)
+	cmd := exec.CommandContext(runCtx, b.GPPBin, "-O2", "-std=c++20", srcPath, "-o", binPath)
 	var stderr bytes.Buffer
 	cmd.Stderr = &limitedBuffer{buf: &stderr, max: 8192}
 	if err := cmd.Run(); err != nil {
