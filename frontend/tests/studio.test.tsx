@@ -11,6 +11,7 @@ import { createStudioApi } from '../src/features/studio/api.ts'
 import { validateStudioForm } from '../src/features/studio/form.ts'
 import type { StudioFields } from '../src/features/studio/form.ts'
 import type { StudentWeakness, TagListResponse } from '../src/features/studio/types.ts'
+import type { ProblemDetail } from '../src/features/workspace/types.ts'
 import { createApiClient } from '../src/lib/api/client.ts'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
@@ -18,7 +19,7 @@ for (const [name, value] of Object.entries({
   window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
   HTMLElement: dom.window.HTMLElement, HashChangeEvent: dom.window.HashChangeEvent, IS_REACT_ACT_ENVIRONMENT: true,
 })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
-const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-library/react')
+const { render, screen, fireEvent, waitFor, within, cleanup } = await import('@testing-library/react')
 beforeEach(() => { dom.window.history.replaceState(null, '', '/#/teacher/studio'); dom.window.sessionStorage.clear() })
 afterEach(cleanup)
 
@@ -39,7 +40,7 @@ function session(role: 'TEACHER' | 'STUDENT' = 'TEACHER'): AuthResponse {
     user: { id: studentId, email: 'teacher@example.test', full_name: 'Test Teacher', role, created_at: '2026-11-24T08:00:00Z' } }
 }
 function setup(fetch: typeof globalThis.fetch, role: 'TEACHER' | 'STUDENT' | null = 'TEACHER') {
-  const store = createSessionStore(dom.window.sessionStorage)
+  const store = createSessionStore('http://localhost:4010', dom.window.sessionStorage)
   if (role) store.setSession(session(role))
   const auth = createAuthSession({ baseUrl: 'http://localhost:4010', store, fetch })
   return auth
@@ -61,6 +62,7 @@ test('route policy grants only allowed pages and does not redirect an allowed St
   assert.deepEqual(resolveRoute('/teacher/studio', 'STUDENT'), { page: 'dashboard', redirect: '/student' })
   assert.deepEqual(resolveRoute('/teacher/studio', null), { page: 'login', redirect: '/login' })
   assert.deepEqual(resolveRoute('/student', 'TEACHER'), { page: 'dashboard', redirect: '/teacher' })
+  assert.deepEqual(resolveRoute(`/student/workspace/${studentId}`, 'TEACHER'), { page: 'dashboard', redirect: '/teacher' })
   assert.deepEqual(resolveRoute('/missing', 'TEACHER'), { page: 'not-found' })
 })
 
@@ -328,6 +330,7 @@ test('FAILED Job has a safe message and code, not raw error details', async () =
   await screen.findByRole('alert')
   assert.ok(screen.getByText('FAILED', { selector: 'dd' }))
   assert.ok(screen.getByText('Mã lỗi từ job: VERIFY_FAILED'))
+  assert.equal(screen.queryByRole('button', { name: 'Mở đề bài' }), null)
   assert.equal(document.body.textContent?.includes('private-token-and-path'), false)
 })
 
@@ -355,3 +358,245 @@ for (const leave of ['logout', 'navigate']) {
     assert.equal(screen.queryByText(generationJobId), null)
   })
 }
+
+const detail: ProblemDetail = {
+  id: problemId, slug: 'verified-sequence', title: 'Đề dãy số đã xác minh', status: 'PUBLISHED',
+  created_by: studentId, created_at: '2026-11-24T08:30:00Z', updated_at: '2026-11-24T08:31:12Z',
+  difficulty: 1600, time_limit_ms: 2000, memory_limit_mb: 256, target_complexity: 'O(N log N)',
+  tags: catalog.data.slice(0, 1),
+  statement_md: 'Tìm **dãy số dài nhất**.', input_format_md: 'Đọc N số.', output_format_md: 'In độ dài.',
+  constraints_md: 'N tối đa 100.', sample_cases: [{ input: '1\n5', output: '1', explanation: 'Chọn số 5.' }],
+  subtask_tiers: [{ tier: 1, max_n: 100, points: 25, time_limit_ms: 2000 }],
+}
+const openLabel = 'Mở đề bài'
+const resumeLabel = 'Tiếp tục theo dõi'
+
+function generationFetch(fetchDetail: typeof fetch, job = generatedJob() as Record<string, unknown>): typeof fetch {
+  return async (url, init) => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/v1/tags') return Response.json(catalog)
+    if (path === '/api/v1/problems/generate' && init?.method === 'POST') return Response.json(acceptance, { status: 202 })
+    if (path === `/api/v1/jobs/${generationJobId}`) return Response.json(job)
+    return fetchDetail(url, init)
+  }
+}
+
+async function generateConfiguredProblem() {
+  await loaded()
+  configure()
+  fireEvent.click(screen.getByRole('button', { name: 'Generate Problem' }))
+}
+
+test('Resume reads the accepted Job without another Generate and opens its verified detail', async () => {
+  const paths: string[] = []
+  let reads = 0
+  render(<App auth={setup(async (url, init) => {
+    const path = new URL(String(url)).pathname
+    paths.push(`${init?.method} ${path}`)
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-access')
+    if (path.endsWith('/tags')) return Response.json(catalog)
+    if (path.endsWith('/generate')) return Response.json(acceptance, { status: 202 })
+    if (path.endsWith(generationJobId)) {
+      if (++reads === 1) throw new TypeError('Offline')
+      return Response.json(generatedJob())
+    }
+    assert.equal(path, `/api/v1/problems/${problemId}`)
+    return Response.json(detail)
+  })} />)
+  await generateConfiguredProblem()
+  const resume = await screen.findByRole('button', { name: resumeLabel })
+  assert.ok(screen.getByText(generationJobId))
+  assert.ok(screen.getByText(/Đã ngừng theo dõi; chưa kết luận job thất bại/))
+  assert.equal(screen.queryByRole('button', { name: openLabel }), null)
+  fireEvent.click(resume)
+  fireEvent.click(resume)
+  fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+  await screen.findByRole('heading', { name: detail.title })
+  assert.equal(screen.queryByRole('button', { name: resumeLabel }), null)
+  assert.deepEqual(paths, [
+    'GET /api/v1/tags', 'POST /api/v1/problems/generate',
+    `GET /api/v1/jobs/${generationJobId}`, `GET /api/v1/jobs/${generationJobId}`,
+    `GET /api/v1/problems/${problemId}`,
+  ])
+})
+
+test('leaving Studio cancels a resumed GET and a late result does not reopen the original job', async () => {
+  const response = gate<Response>()
+  let reads = 0
+  let signal: AbortSignal | null | undefined
+  render(<App auth={setup(async (url, init) => {
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/tags')) return Response.json(catalog)
+    if (path.endsWith('/generate')) return Response.json(acceptance, { status: 202 })
+    assert.equal(path, `/api/v1/jobs/${generationJobId}`)
+    if (++reads === 1) return Response.json(generatedJob('RUNNING'))
+    signal = init?.signal
+    return response.promise
+  })} />)
+  await generateConfiguredProblem()
+  fireEvent.click(await screen.findByRole('button', { name: 'Ngừng theo dõi' }))
+  fireEvent.click(screen.getByRole('button', { name: resumeLabel }))
+  await waitFor(() => assert.ok(signal))
+  fireEvent.click(screen.getByRole('link', { name: 'Tổng quan' }))
+  await screen.findByRole('heading', { name: 'Tổng quan giáo viên' })
+  assert.equal(signal?.aborted, true)
+  await act(async () => response.resolve(Response.json(generatedJob())))
+  fireEvent.click(screen.getByRole('link', { name: 'Studio' }))
+  await loaded()
+  assert.equal(screen.queryByText(generationJobId), null)
+  for (const name of [resumeLabel, openLabel]) assert.equal(screen.queryByRole('button', { name }), null)
+  assert.equal(reads, 2)
+})
+
+for (const { name, fields, expected } of [
+  { name: 'PENDING', fields: { status: 'PENDING' }, expected: 'Đang theo dõi job…' },
+  { name: 'RUNNING', fields: { status: 'RUNNING' }, expected: 'Đang theo dõi job…' },
+  { name: 'verify failed', fields: { result: { verified: false } }, expected: /Chưa có xác minh thành công/ },
+  { name: 'missing verification', fields: { result: null }, expected: /Chưa có xác minh thành công/ },
+  { name: 'non-boolean verification', fields: { result: { verified: 'true' } }, expected: /Chưa có xác minh thành công/ },
+  { name: 'wrong resource type', fields: { resource_type: 'SUBMISSION' }, expected: /thiếu tài nguyên PROBLEM/ },
+  { name: 'missing resource ID', fields: { resource_id: undefined }, expected: /thiếu tài nguyên PROBLEM/ },
+  { name: 'invalid resource ID', fields: { resource_id: 'not-a-uuid' }, expected: /Không đọc được trạng thái job/ },
+]) {
+  test(`${name} does not expose Open Problem or request detail`, async () => {
+    let detailReads = 0
+    render(<App auth={setup(generationFetch(async () => {
+      detailReads++
+      return Response.json(detail)
+    }, { ...generatedJob(), ...fields }))} />)
+    await generateConfiguredProblem()
+    await screen.findByText(expected)
+    if (fields.status === 'PENDING' || fields.status === 'RUNNING') {
+      await screen.findByText(fields.status, { selector: 'dd' })
+    }
+    assert.equal(screen.queryByRole('button', { name: openLabel }), null)
+    assert.equal(detailReads, 0)
+  })
+}
+
+test('teacher explicitly opens verified public detail within Studio', async () => {
+  const response = gate<Response>()
+  const reads: string[] = []
+  render(<App auth={setup(generationFetch(async (url, init) => {
+    reads.push(new URL(String(url)).pathname)
+    assert.equal(init?.method, 'GET')
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-access')
+    return response.promise
+  }))} />)
+  await generateConfiguredProblem()
+  const open = await screen.findByRole('button', { name: openLabel })
+  assert.equal(reads.length, 0)
+  fireEvent.click(open)
+  const panel = within(screen.getByRole('region', { name: 'Đề bài' }))
+  assert.ok(panel.getByText('Đang tải đề bài…'))
+  assert.equal(document.activeElement, screen.getByRole('group', { name: 'Xem đề đã tạo' }))
+  assert.deepEqual(reads, [`/api/v1/problems/${problemId}`])
+  await act(async () => response.resolve(Response.json({
+    ...detail, generator_code: 'private-generator', reference_solution_cpp: 'private-solution', storage_path: 'private-path',
+  })))
+  assert.ok(panel.getByRole('heading', { name: detail.title }))
+  for (const value of ['Đọc N số.', 'In độ dài.', 'N tối đa 100.', 'Chọn số 5.', 'Dynamic Programming',
+    '1600', '256 MB', 'O(N log N)', detail.slug, detail.created_by, detail.updated_at]) assert.ok(panel.getByText(value))
+  assert.equal(panel.getByLabelText('Input ví dụ 1').textContent, '1\n5')
+  assert.equal(panel.getByLabelText('Output ví dụ 1').textContent, '1')
+  assert.ok(panel.getByRole('table'))
+  assert.doesNotMatch(document.body.textContent ?? '', /private-generator|private-solution|private-path/)
+  assert.equal(window.location.hash, '#/teacher/studio')
+  assert.equal(screen.queryByRole('heading', { name: 'Code Workspace' }), null)
+})
+
+for (const [failure, message] of [
+  [403, 'Bạn không có quyền xem đề bài này.'],
+  [404, 'Không tìm thấy đề bài.'],
+  [500, 'Không tải được đề bài. Vui lòng thử lại.'],
+  ['network', 'Không tải được đề bài. Vui lòng thử lại.'],
+] as const) {
+  test(`detail ${failure} can retry with GET without generating again`, async () => {
+    let posts = 0
+    let reads = 0
+    const fetch = generationFetch(async (url) => {
+      assert.equal(new URL(String(url)).pathname, `/api/v1/problems/${problemId}`)
+      if (++reads > 1) return Response.json(detail)
+      if (failure === 'network') throw new TypeError('offline')
+      return new Response(null, { status: failure })
+    })
+    render(<App auth={setup((url, init) => {
+      if (init?.method === 'POST') posts++
+      return fetch(url, init)
+    })} />)
+    await generateConfiguredProblem()
+    fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+    await screen.findByText(message)
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    await screen.findByRole('heading', { name: detail.title })
+    assert.equal(reads, 2)
+    assert.equal(posts, 1)
+  })
+}
+
+test('detail 401 uses the shared refresh and retries with the rotated access token', async () => {
+  const calls: (string | null)[] = []
+  let refreshes = 0
+  render(<App auth={setup(generationFetch(async (url, init) => {
+    if (String(url).endsWith('/auth/refresh')) {
+      refreshes++
+      return Response.json({ ...session(), access_token: 'test-rotated' })
+    }
+    calls.push(new Headers(init?.headers).get('Authorization'))
+    return calls.length === 1 ? new Response(null, { status: 401 }) : Response.json(detail)
+  }))} />)
+  await generateConfiguredProblem()
+  fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+  await screen.findByRole('heading', { name: detail.title })
+  assert.deepEqual(calls, ['Bearer test-access', 'Bearer test-rotated'])
+  assert.equal(refreshes, 1)
+  assert.equal(window.location.hash, '#/teacher/studio')
+})
+
+test('leaving Studio aborts the detail request and ignores a late response', async () => {
+  const response = gate<Response>()
+  let signal: AbortSignal | null | undefined
+  render(<App auth={setup(generationFetch(async (_url, init) => {
+    signal = init?.signal
+    return response.promise
+  }))} />)
+  await generateConfiguredProblem()
+  fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+  await waitFor(() => assert.ok(signal))
+  fireEvent.click(screen.getByRole('link', { name: 'Tổng quan' }))
+  await screen.findByRole('heading', { name: 'Tổng quan giáo viên' })
+  assert.equal(signal?.aborted, true)
+  await act(async () => response.resolve(Response.json(detail)))
+  assert.equal(screen.queryByRole('heading', { name: detail.title }), null)
+})
+
+test('opening a new job aborts the old detail and its late response cannot replace the new preview', async () => {
+  const response = gate<Response>()
+  const secondJob = '55555555-5555-4555-8555-555555555502'
+  const secondProblem = '33333333-3333-4333-8333-333333333302'
+  const newTitle = 'Đề mới đã xác minh'
+  let posts = 0
+  let signal: AbortSignal | null | undefined
+  render(<App auth={setup(async (url, init) => {
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/tags')) return Response.json(catalog)
+    if (path.endsWith('/generate')) return Response.json({ ...acceptance, job_id: ++posts === 1 ? generationJobId : secondJob }, { status: 202 })
+    if (path.endsWith(generationJobId)) return Response.json(generatedJob())
+    if (path.endsWith(secondJob)) return Response.json({ ...generatedJob(), id: secondJob, resource_id: secondProblem })
+    if (path.endsWith(problemId)) { signal = init?.signal; return response.promise }
+    assert.equal(path, `/api/v1/problems/${secondProblem}`)
+    return Response.json({ ...detail, id: secondProblem, title: newTitle })
+  })} />)
+  await generateConfiguredProblem()
+  fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+  await waitFor(() => assert.ok(signal))
+  fireEvent.click(screen.getByRole('button', { name: 'Generate Problem' }))
+  assert.equal(screen.queryByRole('region', { name: 'Đề bài' }), null)
+  assert.equal(signal?.aborted, true)
+  fireEvent.click(await screen.findByRole('button', { name: openLabel }))
+  await screen.findByRole('heading', { name: newTitle })
+  await act(async () => response.resolve(Response.json(detail)))
+  assert.ok(screen.getByRole('heading', { name: newTitle }))
+  assert.equal(screen.queryByRole('heading', { name: detail.title }), null)
+  assert.equal(posts, 2)
+})

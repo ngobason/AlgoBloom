@@ -13,9 +13,10 @@ export function useSession(auth: AuthService) {
     // store and this subscription returns the UI to the unauthenticated flow.
     let active = true
     const schedule = () => {
+      if (!active || auth.store.getSession() !== session) return
       const remaining = expiresAt - Date.now()
       if (remaining > 0) timer = window.setTimeout(schedule, Math.min(remaining, 2_147_483_647))
-      else if (active) void auth.refreshToken().catch(() => { /* Store handles logout. */ })
+      else void auth.refreshToken().catch(() => { /* Store handles logout. */ })
     }
     let timer: number | undefined
     schedule()

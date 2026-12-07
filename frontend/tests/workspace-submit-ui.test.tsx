@@ -4,6 +4,9 @@ import type { TestContext } from 'node:test'
 import { act, StrictMode } from 'react'
 import { JSDOM } from 'jsdom'
 import WorkspacePage from '../src/features/workspace/WorkspacePage.tsx'
+import BigOAnalysisDrawer from '../src/features/workspace/BigOAnalysisDrawer.tsx'
+import { createEditorDraftStore } from '../src/features/workspace/editor-draft.ts'
+import { createWorkspaceSubmitStore } from '../src/features/workspace/workspace-submit-store.ts'
 import { createSubmitPipeline } from '../src/features/workspace/submit-pipeline.ts'
 import { createSubmissionTracker } from '../src/features/workspace/submission-tracker.ts'
 import type { SubmissionPollingOptions } from '../src/features/workspace/submission-tracker.ts'
@@ -83,7 +86,7 @@ async function setup(context: TestContext, options: {
   const formats: FormatInput[] = []
   let creations = 0
   let disposals = 0
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   if (options.session !== null) store.setSession(options.session ?? session)
   const auth = createAuthSession({ store, baseUrl: 'http://localhost:4010', fetch: async (url, init) => {
     if (String(url).endsWith('/analyze')) {
@@ -132,6 +135,7 @@ function submitButton() { return screen.getByRole('button', { name: 'Nộp bài'
 function submit() { fireEvent.click(submitButton()) }
 const uncertaintyMessage = 'Chưa xác định được máy chủ đã tiếp nhận bài hay chưa. Nộp lại có thể tạo bài trùng.'
 const riskLabel = 'Tôi hiểu nguy cơ nộp trùng và muốn nộp lại.'
+const resumeLabel = 'Tiếp tục theo dõi'
 
 function judgeJob(status = 'COMPLETED') { return { id: accepted.job_id, type: 'SUBMISSION_JUDGE', status, created_at: date, updated_at: date } }
 function judged(status = 'TLE', score: number | null = 50) { return { id: accepted.submission_id, problem_id: id, student_id: userId,
@@ -199,6 +203,7 @@ for (const mode of ['failed', 'pending-result', 'null-score', '403', '404', '401
     assert.equal(screen.queryByText(/^AC —/, { selector: 'strong' }), null)
     assert.equal(screen.queryByRole('table', { name: 'Kết quả theo từng tầng' }), null)
     if (mode !== '401') assert.ok(screen.getByText(accepted.submission_id))
+    assert.equal(screen.queryByRole('button', { name: resumeLabel }) !== null, mode === 'timeout')
     assert.equal(state.posts.length, 1)
   })
 }
@@ -211,7 +216,7 @@ for (const action of ['problem', 'logout', 'unmount']) {
     write(); submit()
     await screen.findByText('Đang chờ chấm.')
     if (action === 'problem') state.changeProblem(nextId)
-    if (action === 'logout') act(() => state.auth.logout())
+    if (action === 'logout') act(() => state.auth.store.logout())
     if (action === 'unmount') state.view.unmount()
     assert.equal(signal?.aborted, true)
     await act(async () => response.resolve(Response.json(judgeJob())))
@@ -324,7 +329,7 @@ for (const end of ['logout', 'unmount'] as const) {
     const work = deferred<SyntaxGateResult>()
     const state = await setup(context, { check: () => work.promise })
     write(); submit()
-    if (end === 'logout') act(() => state.auth.logout())
+    if (end === 'logout') act(() => state.auth.store.logout())
     else state.view.unmount()
     assert.equal(state.checks[0].signal.aborted, true)
     assert.equal(state.disposals(), 1)
@@ -429,6 +434,7 @@ test('new 202 only accepts the new request and never resolves the earlier unknow
   } })
   write(); submit()
   await screen.findByText(uncertaintyMessage)
+  assert.equal(screen.queryByRole('button', { name: resumeLabel }), null)
   state.changeProblem(nextId)
   await screen.findByRole('heading', { name: `Problem ${nextId}` })
   write('int x;')
@@ -517,7 +523,144 @@ for (const current of [null, { ...session, user: { ...session.user, role: 'TEACH
 
 const analysisFixture = { submission_id: accepted.submission_id, detected_complexity: 'O(N^2)', target_complexity: 'O(N log N)',
   bottleneck_summary: '<img src=x onerror=alert(1)>', socratic_hint: 'Consider sorted tails.', guiding_questions: ['First question?', 'Second question?'], cached: false }
-for (const verdict of ['AC', 'WA', 'TLE', 'CE', 'PENDING', 'RUNNING']) {
+
+for (const nextOutcome of ['rejected', 'accepted'] as const) {
+  test(`replacement prevents Analyze of the hidden submission when the new POST is ${nextOutcome}`, async (context) => {
+    const replacement = { ...accepted, submission_id: '44444444-4444-4444-8444-444444444402',
+      job_id: '55555555-5555-4555-8555-555555555503', poll_url: '/api/v1/jobs/55555555-5555-4555-8555-555555555503' }
+    const postStarted = deferred<void>()
+    const nextPost = deferred<Response>()
+    const oldResponse = deferred<Response>()
+    const analyses: { id: string; signal?: AbortSignal | null }[] = []
+    let posts = 0
+    const auth = createAuthSession({ baseUrl: 'http://localhost:4010', async fetch(url, init) {
+      const path = new URL(String(url)).pathname
+      if (path === '/api/v1/submissions' && init?.method === 'POST') {
+        if (++posts === 1) return Response.json(accepted, { status: 202 })
+        postStarted.resolve()
+        return nextPost.promise
+      }
+      if (path.endsWith('/analyze')) {
+        assert.equal(init?.method, 'POST')
+        const submissionId = path.split('/').at(-2)!
+        analyses.push({ id: submissionId, signal: init?.signal })
+        return submissionId === accepted.submission_id ? oldResponse.promise
+          : Response.json({ ...analysisFixture, submission_id: submissionId, socratic_hint: 'Hint for the replacement.' })
+      }
+      if (path.startsWith('/api/v1/jobs/')) {
+        return Response.json({ ...judgeJob(), id: path.split('/').at(-1) })
+      }
+      assert.match(path, /^\/api\/v1\/submissions\//)
+      return Response.json({ ...judged('AC', 100), id: path.split('/').at(-1) })
+    } })
+    auth.store.setSession(session)
+    const draft = createEditorDraftStore(id)
+    const store = createWorkspaceSubmitStore()
+    const disconnect = store.connect(auth, draft, (options) => createSubmitPipeline({ ...options,
+      createSyntaxGate: () => ({ check: async (input) => clean(input), dispose() {} }),
+      createFormatter: () => ({ format: async (input) => input.sourceCode, dispose() {} }),
+    }))
+    const view = render(<BigOAnalysisDrawer store={store} />)
+    context.after(() => { view.unmount(); disconnect() })
+    await act(async () => {
+      draft.setSourceCode('int main() {}')
+      await store.submit()
+      await waitFor(() => assert.equal(store.getSnapshot().tracking?.submission?.id, accepted.submission_id))
+    })
+    assert.equal(store.getAnalysisBlockReason(), undefined)
+
+    let oldAnalysis: ReturnType<typeof store.analyze>
+    if (nextOutcome === 'accepted') {
+      act(() => { oldAnalysis = store.analyze() })
+      assert.ok(screen.getByRole('dialog'))
+      assert.deepEqual(analyses.map((request) => request.id), [accepted.submission_id])
+    }
+    const priorPosts = analyses.length
+    let submitting: ReturnType<typeof store.submit>
+    await act(async () => {
+      draft.setSourceCode('int main() { return 1; }')
+      submitting = store.submit()
+      await postStarted.promise
+    })
+    assert.equal(store.getSnapshot().tracking, undefined)
+    assert.equal(screen.queryByRole('dialog'), null)
+    async function assertAnalyzeBlocked() {
+      assert.equal(store.getAnalysisBlockReason(), 'invalid-submission')
+      await act(async () => assert.deepEqual(await store.analyze(), { phase: 'blocked', reason: 'invalid-submission' }))
+      assert.equal(analyses.length, priorPosts)
+      assert.equal(screen.queryByRole('dialog'), null)
+    }
+    await assertAnalyzeBlocked()
+
+    if (nextOutcome === 'rejected') {
+      await act(async () => { nextPost.resolve(new Response(null, { status: 400 })); await submitting })
+      assert.equal(store.getSnapshot().state.phase, 'error')
+      await assertAnalyzeBlocked()
+      assert.deepEqual(analyses, [])
+    } else {
+      assert.equal(analyses[0].signal?.aborted, true)
+      await act(async () => {
+        oldResponse.resolve(Response.json(analysisFixture))
+        assert.deepEqual(await oldAnalysis, { phase: 'cancelled' })
+      })
+      assert.equal(store.getSnapshot().tracking, undefined)
+      assert.equal(screen.queryByRole('dialog'), null)
+      assert.equal(screen.queryByText(analysisFixture.socratic_hint), null)
+      await act(async () => {
+        nextPost.resolve(Response.json(replacement, { status: 202 }))
+        await submitting
+        await waitFor(() => assert.equal(store.getSnapshot().tracking?.submission?.id, replacement.submission_id))
+      })
+      await act(async () => { await store.analyze() })
+      assert.ok(screen.getByText('Hint for the replacement.'))
+      assert.deepEqual(analyses.map((request) => request.id), [accepted.submission_id, replacement.submission_id])
+    }
+    assert.equal(posts, 2)
+  })
+}
+
+for (const verdict of ['TLE', 'CE'] as const) {
+  test(`Resume reads the original Submission without another POST or parsing and preserves Big-O for ${verdict}`, async (context) => {
+    const response = deferred<Response>()
+    const reads: string[] = []
+    let details = 0
+    const state = await setup(context, { polling: { maxRetries: 0 },
+      readResult: async (url, init) => {
+        const path = new URL(String(url)).pathname
+        reads.push(`${init?.method} ${path}`)
+        if (path.includes('/jobs/')) return Response.json(judgeJob())
+        return ++details === 1 ? new Response(null, { status: 503 }) : response.promise
+      },
+      analyze: async () => Response.json(analysisFixture),
+    })
+    write(); submit()
+    const resume = await screen.findByRole('button', { name: resumeLabel })
+    assert.ok(screen.getByText(accepted.job_id))
+    assert.ok(screen.getByText(accepted.submission_id))
+    assert.ok(screen.getByText(/Đã dừng theo dõi do lỗi tạm thời/))
+    assert.equal(screen.queryByRole('button', { name: 'Phân tích Big-O' }), null)
+    fireEvent.click(resume); fireEvent.click(resume)
+    assert.equal(screen.queryByRole('button', { name: resumeLabel }), null)
+    await act(async () => response.resolve(Response.json(judged(verdict))))
+    assert.ok(await screen.findByText(new RegExp(`^${verdict} —`), { selector: 'strong' }))
+    assert.equal(screen.queryByRole('button', { name: resumeLabel }), null)
+    assert.deepEqual(reads, [`GET /api/v1/jobs/${accepted.job_id}`,
+      `GET /api/v1/submissions/${accepted.submission_id}`, `GET /api/v1/submissions/${accepted.submission_id}`])
+    assert.equal(state.posts.length, 1)
+    assert.equal(state.checks.length, 2)
+    assert.equal(state.formats.length, 1)
+    assert.equal(state.analyses.length, 0)
+    const analyze = screen.getByRole<HTMLButtonElement>('button', { name: 'Phân tích Big-O' })
+    assert.equal(analyze.disabled, verdict === 'CE')
+    if (verdict === 'TLE') {
+      fireEvent.click(analyze)
+      await screen.findByText(analysisFixture.socratic_hint)
+      assert.equal(state.analyses.length, 1)
+    }
+  })
+}
+
+for (const verdict of ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'PENDING', 'RUNNING']) {
   test(`Big-O gate for ${verdict} never automatically calls Analyze`, async (context) => {
     const state = await setup(context, { readResult: async (url) => Response.json(String(url).includes('/jobs/') ? judgeJob() : judged(verdict)) })
     write(); submit()
@@ -529,6 +672,24 @@ for (const verdict of ['AC', 'WA', 'TLE', 'CE', 'PENDING', 'RUNNING']) {
       assert.equal(button.disabled, verdict === 'CE')
       if (verdict === 'CE') fireEvent.click(button)
     }
+    assert.equal(state.analyses.length, 0)
+  })
+}
+
+for (const { verdict, message } of [
+  { verdict: 'IE', message: 'Hệ thống chấm gặp lỗi nội bộ. Chưa thể phân tích Big-O cho bài nộp này.' },
+  { verdict: 'AC', message: 'Bài nộp thiếu dữ liệu thời gian chấm để phân tích Big-O.' },
+]) {
+  test(`${verdict} without timings explains why Analyze is disabled and sends zero POSTs`, async (context) => {
+    const state = await setup(context, { readResult: async (url) => Response.json(String(url).includes('/jobs/')
+      ? judgeJob() : { ...judged(verdict), subtask_timings: [], compiler_output: 'private-internal-diagnostics' }) })
+    write(); submit()
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Phân tích Big-O' })
+    assert.equal(button.disabled, true)
+    assert.ok(screen.getByText(message))
+    fireEvent.click(button)
+    assert.equal(screen.queryByRole('dialog'), null)
+    assert.equal(screen.queryByText('private-internal-diagnostics'), null)
     assert.equal(state.analyses.length, 0)
   })
 }
@@ -582,7 +743,7 @@ for (const action of ['close', 'problem', 'logout', 'submission']) {
     await screen.findByText('Đang phân tích bài nộp…')
     if (action === 'close') fireEvent.click(screen.getByRole('button', { name: 'Đóng phân tích' }))
     if (action === 'problem') state.changeProblem(nextId)
-    if (action === 'logout') act(() => state.auth.logout())
+    if (action === 'logout') act(() => state.auth.store.logout())
     if (action === 'submission') { write('int x;'); submit() }
     assert.equal(state.analyses[0].signal?.aborted, true)
     await act(async () => work.resolve(Response.json(analysisFixture)))

@@ -6,11 +6,25 @@ import type { EditorDraftStore } from './editor-draft.ts'
 import type { BigOAnalysisResponse, SubmissionDetail } from './types.ts'
 import { isSubmissionDetail, isBigOAnalysisResponse, WorkspaceValidationError } from './validation.ts'
 
+export type BigOBlockReason = 'busy' | 'invalid-submission' | 'not-final' | 'compile-error' |
+  'internal-error' | 'missing-timings' | 'session' | 'disposed'
+
+export const bigOBlockMessages: Record<BigOBlockReason, string> = {
+  busy: 'Đang phân tích bài nộp…',
+  'invalid-submission': 'Chưa có kết quả bài nộp hợp lệ để phân tích Big-O.',
+  'not-final': 'Đang chờ kết quả chấm để phân tích Big-O.',
+  'compile-error': 'Bài nộp lỗi biên dịch chưa thể phân tích Big-O. Hãy sửa lỗi và nộp lại.',
+  'internal-error': 'Hệ thống chấm gặp lỗi nội bộ. Chưa thể phân tích Big-O cho bài nộp này.',
+  'missing-timings': 'Bài nộp thiếu dữ liệu thời gian chấm để phân tích Big-O.',
+  session: 'Phiên hiện tại không có quyền phân tích bài nộp này.',
+  disposed: 'Không còn theo dõi bài nộp này.',
+}
+
 export type BigOAnalysisState =
   | { phase: 'idle' }
   | { phase: 'loading'; submissionId: string }
   | { phase: 'success'; submissionId: string; data: BigOAnalysisResponse }
-  | { phase: 'blocked'; reason: 'busy' | 'invalid-submission' | 'not-final' | 'compile-error' | 'session' | 'disposed' }
+  | { phase: 'blocked'; reason: BigOBlockReason }
   | { phase: 'cancelled' }
   | { phase: 'error'; status?: number; apiError?: ErrorBody; reason: 'api' | 'invalid-response'; message: string }
 
@@ -48,21 +62,35 @@ export function createBigOAnalysis(options: {
     cancel()
   }
   const unsubscribers = [auth.store.subscribe(changed), draft.subscribe(changed), selection.subscribe(changed)]
+
+  function eligibility(): { submission: SubmissionDetail; reason?: never } | { reason: BigOBlockReason } {
+    if (disposed) return { reason: 'disposed' }
+    if (active) return { reason: 'busy' }
+    const submission = selection.getSnapshot()
+    if (!isSubmissionDetail(submission) || submission.problem_id.toLowerCase() !== draft.getSnapshot().problemId.toLowerCase()) {
+      return { reason: 'invalid-submission' }
+    }
+    const session = auth.store.getSession()
+    if (session?.user.role !== 'STUDENT' || submission.student_id.toLowerCase() !== session.user.id.toLowerCase()) return { reason: 'session' }
+    if (submission.status === 'PENDING' || submission.status === 'RUNNING') return { reason: 'not-final' }
+    if (submission.status === 'CE') return { reason: 'compile-error' }
+    if (submission.status === 'IE') return { reason: 'internal-error' }
+    if (submission.subtask_timings.length === 0) return { reason: 'missing-timings' }
+    return { submission }
+  }
+
   return {
     getSnapshot: () => state,
+    getBlockReason: () => eligibility().reason,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     async analyze(signal?: AbortSignal): Promise<BigOAnalysisState> {
-      if (disposed) return { phase: 'blocked', reason: 'disposed' }
-      if (active) return { phase: 'blocked', reason: 'busy' }
-      const submission = selection.getSnapshot()
-      const block = (reason: Extract<BigOAnalysisState, { phase: 'blocked' }>['reason']) => {
-        const result: BigOAnalysisState = { phase: 'blocked', reason }; publish(result); return result
+      const allowed = eligibility()
+      if (allowed.reason !== undefined) {
+        const result: BigOAnalysisState = { phase: 'blocked', reason: allowed.reason }
+        if (allowed.reason !== 'busy' && allowed.reason !== 'disposed') publish(result)
+        return result
       }
-      if (!isSubmissionDetail(submission) || submission.problem_id.toLowerCase() !== draft.getSnapshot().problemId.toLowerCase()) return block('invalid-submission')
-      const session = auth.store.getSession()
-      if (session?.user.role !== 'STUDENT' || submission.student_id.toLowerCase() !== session.user.id.toLowerCase()) return block('session')
-      if (submission.status === 'PENDING' || submission.status === 'RUNNING') return block('not-final')
-      if (submission.status === 'CE') return block('compile-error')
+      const { submission } = allowed
       const request = new AbortController()
       active = request
       scope = context(); selected = submission

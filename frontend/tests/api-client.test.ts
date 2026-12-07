@@ -2,7 +2,20 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createApiClient } from '../src/lib/api/client.ts'
 import { ApiError, ApiProtocolError } from '../src/lib/api/errors.ts'
-import { buildApiUrl } from '../src/lib/api/url.ts'
+import { buildApiUrl, resolveApiBaseUrl } from '../src/lib/api/url.ts'
+
+test('defaults to Gateway and normalizes an explicit Prism override', () => {
+  assert.equal(resolveApiBaseUrl(undefined), 'http://localhost:8000/api/v1')
+  assert.equal(resolveApiBaseUrl(' http://localhost:4010/api/v1/ '), 'http://localhost:4010/api/v1')
+})
+
+test('rejects an empty or invalid API override without echoing the value', () => {
+  for (const value of ['', '  ', 'not a URL', 'http://localhost:8000/internal', 'http://user:secret@localhost:8000']) {
+    assert.throws(() => resolveApiBaseUrl(value), {
+      message: 'VITE_API_BASE_URL must be a non-empty HTTP(S) server origin, optionally ending in /api/v1.',
+    })
+  }
+})
 
 test('normalizes both servers and path prefixes, and encodes filters', () => {
   for (const server of ['http://localhost:4010', 'http://localhost:8000']) {

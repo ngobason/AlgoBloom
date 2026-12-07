@@ -7,11 +7,12 @@ function ProblemMarkdown({ children }: { children: string }) {
   return <div className="problem-markdown"><Markdown skipHtml disallowedElements={['img']}>{children}</Markdown></div>
 }
 
-export default function ProblemPanel({ data, loading, message, onReload }: {
+export default function ProblemPanel({ data, loading, message, onReload, showMetadata = false }: {
   data?: ProblemDetail
   loading: boolean
   message?: string
   onReload: () => void
+  showMetadata?: boolean
 }) {
   return <section className="workspace-panel problem-panel" aria-label="Đề bài" aria-busy={loading}>
     <div className="problem-toolbar"><h2>Đề bài</h2>
@@ -28,6 +29,13 @@ export default function ProblemPanel({ data, loading, message, onReload }: {
         <div><dt>Thời gian</dt><dd>{data.time_limit_ms} ms</dd></div>
         <div><dt>Bộ nhớ</dt><dd>{data.memory_limit_mb} MB</dd></div>
         <div><dt>Độ phức tạp mục tiêu</dt><dd>{data.target_complexity}</dd></div>
+        {showMetadata && <>
+          <div><dt>ID đề bài</dt><dd>{data.id}</dd></div>
+          <div><dt>Slug</dt><dd>{data.slug}</dd></div>
+          <div><dt>Người tạo</dt><dd>{data.created_by}</dd></div>
+          <div><dt>Ngày tạo</dt><dd><time dateTime={data.created_at}>{data.created_at}</time></dd></div>
+          <div><dt>Cập nhật</dt><dd><time dateTime={data.updated_at}>{data.updated_at}</time></dd></div>
+        </>}
       </dl>
       {data.tags.length ? <ul className="problem-tags" aria-label="Nhãn thuật toán">{data.tags.map((tag) => <li key={tag.id}>{tag.name}</li>)}</ul> : <p className="muted">Chưa có nhãn thuật toán.</p>}
       <h4>Mô tả</h4><ProblemMarkdown>{data.statement_md}</ProblemMarkdown>

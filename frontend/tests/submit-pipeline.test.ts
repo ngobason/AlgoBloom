@@ -50,7 +50,7 @@ function setup(context: TestContext, options: {
   const states: SubmitState[] = []
   let gateDisposals = 0
   let formatterDisposals = 0
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   if (options.session !== null) store.setSession(options.session ?? session)
   const auth = createAuthSession({ store, baseUrl: 'http://localhost:4010', fetch: async (url, init) => {
     requests.push({ url: String(url), init })
@@ -209,7 +209,7 @@ for (const change of ['code', 'language', 'problem', 'logout', 'account'] as con
     if (change === 'code') state.edit('int main() {return 1;}')
     if (change === 'language') state.language('python3')
     if (change === 'problem') state.problem(nextProblem)
-    if (change === 'logout') state.auth.logout()
+    if (change === 'logout') state.auth.store.logout()
     if (change === 'account') state.auth.store.setSession({ ...session, user: { ...session.user, id: '11111111-1111-4111-8111-111111111113' } })
     expectBlocked(await work, ['logout', 'account'].includes(change) ? 'session-changed' : 'snapshot-changed')
     assert.equal(state.checks[0].signal.aborted, true)
@@ -350,7 +350,7 @@ test('logout while POST is in flight discards even a late 202 and does not retry
   const work = state.pipeline.submit()
   await setImmediate()
   assert.equal(state.requests.length, 1)
-  state.auth.logout()
+  state.auth.store.logout()
   assert.equal(expectBlocked(await work, 'session-changed').outcomeUnknown, true)
   const terminal = state.pipeline.getSnapshot()
   response.resolve(Response.json(accepted, { status: 202 }))
@@ -377,7 +377,7 @@ test('dispose aborts, unsubscribes, and cleans only pipeline-owned services exac
   assert.equal((await editorGate.check({ ...state.checks[0], signal: new AbortController().signal })).status, 'completed')
   const idle = state.pipeline.getSnapshot()
   state.edit('another draft')
-  state.auth.logout()
+  state.auth.store.logout()
   pending.resolve(clean(state.checks[0]))
   await setImmediate()
   assert.equal(state.pipeline.getSnapshot(), idle)

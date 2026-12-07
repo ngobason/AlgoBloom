@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AccountHeader from '../../app/AccountHeader.tsx'
-import type { createApiClient } from '../../lib/api/client.ts'
+import type { AuthService } from '../auth/use-session.ts'
+import ProblemPanel from '../workspace/ProblemPanel.tsx'
+import { useProblem } from '../workspace/use-problem.ts'
 import { createStudioApi, studioErrorMessage } from './api.ts'
 import { validateStudioForm } from './form.ts'
 import type { StudioErrors, StudioFields } from './form.ts'
 import type { GenerateProblemRequest, LoadState, TagListResponse } from './types.ts'
 import WeaknessPanel from './WeaknessPanel.tsx'
 import GenerationPanel from './GenerationPanel.tsx'
+import { getVerifiedProblemId } from './generation.ts'
+import type { GenerationState } from './generation.ts'
 import { useGeneration } from './use-generation.ts'
 
 const numericFields = [
@@ -16,14 +20,28 @@ const numericFields = [
   { key: 'memory_limit_mb', label: 'Bộ nhớ (memory_limit_mb)', min: 64, max: 1024, help: 'Tùy chọn · 64–1024 MB · mặc định 256' },
 ] as const
 
-export default function StudioPage({ client, onLogout }: { client: ReturnType<typeof createApiClient>; onLogout: () => void }) {
-  const api = useMemo(() => createStudioApi(client), [client])
+function GeneratedProblemPreview({ auth, problemId }: { auth: AuthService; problemId: string }) {
+  const problem = useProblem(auth, problemId)
+  const container = useRef<HTMLDivElement>(null)
+  useEffect(() => { container.current?.focus() }, [])
+
+  return <div className="studio-problem-preview" ref={container} tabIndex={-1} role="group" aria-label="Xem đề đã tạo">
+    <ProblemPanel data={problem.data} loading={problem.loading} message={problem.message} onReload={problem.reload} showMetadata />
+  </div>
+}
+
+export default function StudioPage({ auth, onLogout }: { auth: AuthService; onLogout: () => void }) {
+  const api = useMemo(() => createStudioApi(auth.apiClient), [auth])
   const [tags, setTags] = useState<LoadState<TagListResponse>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [fields, setFields] = useState<StudioFields>({ tags: [], difficulty: '', target_student_id: '', time_limit_ms: '2000', memory_limit_mb: '256' })
   const [errors, setErrors] = useState<StudioErrors>({})
   const [prepared, setPrepared] = useState<GenerateProblemRequest | null>(null)
   const { state: generation, tracker } = useGeneration(api)
+  const [opened, setOpened] = useState<{ generation: GenerationState; sessionGeneration: number }>()
+  const sessionGeneration = auth.store.getGeneration()
+  const problemId = getVerifiedProblemId(generation)
+  const previewOpen = opened?.generation === generation && opened.sessionGeneration === sessionGeneration
   const busy = generation.phase === 'submitting' || generation.phase === 'tracking'
   const currentValidation = validateStudioForm(fields, tags.status === 'success' ? tags.data.data.map((tag) => tag.slug) : [])
 
@@ -109,8 +127,10 @@ export default function StudioPage({ client, onLogout }: { client: ReturnType<ty
       </section>
       <aside className="studio-sidebar">
         <WeaknessPanel key={fields.target_student_id.trim()} studentId={fields.target_student_id.trim()} api={api} />
-        <GenerationPanel state={generation} onStop={() => tracker.stop()} />
+        <GenerationPanel state={generation} onStop={() => tracker.stop()} onResume={() => { void tracker.resume() }}
+          onOpenProblem={problemId && !previewOpen ? () => setOpened({ generation, sessionGeneration }) : undefined} />
       </aside>
+      {problemId && previewOpen && <GeneratedProblemPreview auth={auth} problemId={problemId} />}
     </div>
   </main>
 }

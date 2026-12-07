@@ -1,7 +1,7 @@
 // Optional real-browser smoke: node tests/browser/monaco-smoke.mjs
 // Uses a local Chrome/Edge install, native CDP and test-only mocked Problem API.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -30,6 +30,8 @@ assert.ok(!manualCe || manual, '--manual-ce requires --manual')
 const checkAcceptance = manual || checkBigO || process.argv.includes('--judge-acceptance')
 const preview = process.argv.includes('--preview')
 const origin = existingOrigin ?? 'http://127.0.0.1:4176'
+const mockApiOrigin = 'http://localhost:4010'
+const mockApiBaseUrl = `${mockApiOrigin}/api/v1`
 const id = '33333333-3333-4333-8333-333333333301'
 const nextId = '33333333-3333-4333-8333-333333333302'
 const userId = '11111111-1111-4111-8111-111111111112'
@@ -43,7 +45,15 @@ const problem = { id, slug: 'browser-smoke', title: 'Browser smoke Problem', dif
 
 await mkdir(path.join(root, '.npm-cache'), { recursive: true })
 const profile = await mkdtemp(path.join(root, '.npm-cache', 'monaco-browser-'))
-const server = existingOrigin ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', ...(preview ? ['preview'] : []), '--host', '127.0.0.1', '--port', '4176', '--strictPort'], { cwd: root, windowsHide: true, stdio: 'pipe' })
+const vite = 'node_modules/vite/bin/vite.js'
+const viteEnv = { ...process.env, VITE_API_BASE_URL: mockApiOrigin }
+const previewArgs = preview ? ['--outDir', path.join(profile, 'mock-dist')] : []
+if (preview && !existingOrigin) {
+  // Preview serves a bundle with the API URL embedded at build time.
+  execFileSync(process.execPath, [vite, 'build', ...previewArgs], { cwd: root, env: viteEnv, windowsHide: true, stdio: 'inherit' })
+}
+const server = existingOrigin ? null : spawn(process.execPath, [vite, ...(preview ? ['preview', ...previewArgs] : []),
+  '--host', '127.0.0.1', '--port', '4176', '--strictPort'], { cwd: root, env: viteEnv, windowsHide: true, stdio: 'pipe' })
 let serverOutput = ''
 server?.stdout.on('data', (data) => { serverOutput += String(data) })
 server?.stderr.on('data', (data) => { serverOutput += String(data) })
@@ -53,7 +63,7 @@ const browser = spawn(browserPath, [...(manual ? [] : ['--headless=new']), '--re
 let socket
 let nextMessageId = 0
 const pending = new Map()
-const httpContext = { send, origin, problem, userId, date }
+const httpContext = { send, origin, problem, userId, date, auth }
 const acceptanceHttp = manual ? createManualWorkspaceHttp(httpContext, auth, { scenario: manualCe ? 'ce' : 'tle' })
   : (checkBigO ? createBigOAcceptanceHttp : createJudgeAcceptanceHttp)(httpContext)
 const errors = []
@@ -127,7 +137,13 @@ try {
     if (message.method === 'Target.targetCreated' && message.params.targetInfo.type === 'worker') workers.add(message.params.targetInfo.url)
     if (message.method === 'Fetch.requestPaused') {
       const { requestId, request } = message.params
-      if (checkAcceptance) {
+      const requestUrl = new URL(request.url)
+      if (requestUrl.pathname.startsWith('/api/v1/') && requestUrl.origin !== mockApiOrigin) {
+        errors.push(`Mock browser tests require VITE_API_BASE_URL=${mockApiOrigin}. Restart Vite or rebuild the preview.`)
+        void send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch((error) => errors.push(error.message))
+        return
+      }
+      if (checkAcceptance || requestUrl.pathname === '/api/v1/auth/logout') {
         void acceptanceHttp.handle(requestId, request).catch(async (error) => {
           errors.push(error.message)
           if (manual) {
@@ -192,9 +208,16 @@ try {
   await send('Network.enable')
   await send('Target.setDiscoverTargets', { discover: true })
   await send('Network.setBlockedURLs', { urls: ['*://cdn.jsdelivr.net/*', '*://unpkg.com/*'] })
-  await send('Fetch.enable', { patterns: [{ urlPattern: manual ? '*://*/api/v1/*' : '*://localhost:4010/api/v1/*' },
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*://*/api/v1/*' },
     ...(checkDiagnostics ? [{ urlPattern: '*/wasm/syntax-gate/tree-sitter-cpp.wasm' }] : [])] })
-  if (!manual) await send('Page.addScriptToEvaluateOnNewDocument', { source: `let smokeEnvironment={globalAPI:true}; Object.defineProperty(globalThis,'MonacoEnvironment',{configurable:true,get:()=>smokeEnvironment,set:value=>{smokeEnvironment={...value,globalAPI:true}}}); sessionStorage.setItem('algobloom.auth.session', ${JSON.stringify(JSON.stringify(auth))}); sessionStorage.setItem('algobloom.auth.expires-at', String(Date.now()+3600000));` })
+  if (!manual) await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    let smokeEnvironment = { globalAPI: true };
+    Object.defineProperty(globalThis, 'MonacoEnvironment', { configurable: true, get: () => smokeEnvironment, set: value => {
+      smokeEnvironment = { ...value, globalAPI: true };
+    } });
+    sessionStorage.setItem('algobloom.auth.session:${mockApiBaseUrl}', ${JSON.stringify(JSON.stringify(auth))});
+    sessionStorage.setItem('algobloom.auth.expires-at:${mockApiBaseUrl}', String(Date.now() + 3600000));
+  ` })
   if (manual) {
     await send('Page.navigate', { url: `${origin}/#/login` })
     await until(() => evaluate(`!!document.querySelector('input[type="email"]') && !!document.querySelector('input[type="password"]')`), 'manual Login page')

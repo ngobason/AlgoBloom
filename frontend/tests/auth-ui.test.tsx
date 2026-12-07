@@ -4,11 +4,13 @@ import { act, StrictMode } from 'react'
 import { JSDOM } from 'jsdom'
 import App from '../src/app/App.tsx'
 import { createAuthSession } from '../src/features/auth/auth-client.ts'
-import { createSessionStore, SESSION_EXPIRY_KEY, SESSION_STORAGE_KEY } from '../src/features/auth/session.ts'
+import { createSessionStore, sessionStorageKeys } from '../src/features/auth/session.ts'
 import { validateAuthForm } from '../src/features/auth/form.ts'
 import type { AuthFields } from '../src/features/auth/form.ts'
 import type { AuthResponse } from '../src/features/auth/types.ts'
 
+const prismUrl = 'http://localhost:4010'
+const { sessionKey, expiryKey } = sessionStorageKeys(prismUrl)
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 for (const [name, value] of Object.entries({
   window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
@@ -31,7 +33,7 @@ function fixture(role: 'TEACHER' | 'STUDENT' = 'STUDENT'): AuthResponse {
   }
 }
 function createAuth(fetch: typeof globalThis.fetch) {
-  return createAuthSession({ baseUrl: 'http://localhost:4010', store: createSessionStore(dom.window.sessionStorage), fetch })
+  return createAuthSession({ baseUrl: prismUrl, store: createSessionStore(prismUrl, dom.window.sessionStorage), fetch })
 }
 function loginRoute() { dom.window.history.replaceState(null, '', '/#/login') }
 function registerRoute() { dom.window.history.replaceState(null, '', '/#/register') }
@@ -91,7 +93,8 @@ test('invalid login/register show field errors and never send requests', () => {
 for (const role of ['TEACHER', 'STUDENT'] as const) {
   test(`login success uses validated ${role} role and real logout returns to Login`, async () => {
     loginRoute()
-    const auth = createAuth(async () => Response.json(fixture(role)))
+    const auth = createAuth(async (url) => String(url).endsWith('/logout')
+      ? new Response(null, { status: 204 }) : Response.json(fixture(role)))
     render(<App auth={auth} />)
     fillLogin()
     submitForm()
@@ -102,9 +105,46 @@ for (const role of ['TEACHER', 'STUDENT'] as const) {
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByRole('heading', { name: 'Chào mừng trở lại' })
     assert.equal(auth.store.getSession(), null)
-    assert.equal(dom.window.sessionStorage.getItem(SESSION_STORAGE_KEY), null)
+    assert.equal(dom.window.sessionStorage.getItem(sessionKey), null)
+    await waitFor(() => assert.equal(screen.queryByText(/Đang xác nhận thu hồi phiên/), null))
+    assert.equal(screen.queryByRole('alert'), null)
   })
 }
+
+test('logout shows pending and unconfirmed revocation on Login without exposing API error data', async () => {
+  let finish!: (response: Response) => void
+  const auth = createAuth(async () => new Promise((resolve) => { finish = resolve }))
+  auth.store.setSession(fixture('STUDENT'))
+  dom.window.history.replaceState(null, '', '/#/student')
+  render(<App auth={auth} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+  await screen.findByRole('heading', { name: 'Chào mừng trở lại' })
+  assert.equal(window.location.hash, '#/login')
+  assert.match(screen.getByRole('status').textContent!, /Đang xác nhận thu hồi phiên/)
+  assert.equal(screen.getByRole<HTMLButtonElement>('button', { name: 'Đăng nhập' }).disabled, false)
+  await act(async () => finish(Response.json({ error: { message: 'sensitive-server-data' } }, { status: 500 })))
+  assert.match(screen.getByRole('alert').textContent!, /Đã đăng xuất trên trình duyệt, nhưng chưa xác nhận/)
+  assert.equal(document.body.textContent?.includes('sensitive-server-data'), false)
+  assert.equal(auth.store.getSession(), null)
+})
+
+test('Login stays usable while logout is pending and a late failure leaves the new dashboard intact', async () => {
+  let finishLogout!: (response: Response) => void
+  const auth = createAuth(async (url) => String(url).endsWith('/logout')
+    ? new Promise((resolve) => { finishLogout = resolve }) : Response.json(fixture('TEACHER')))
+  auth.store.setSession(fixture())
+  dom.window.history.replaceState(null, '', '/#/student')
+  render(<App auth={auth} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+  await screen.findByText(/Đang xác nhận thu hồi phiên/)
+  fillLogin()
+  submitForm()
+  await screen.findByRole('heading', { name: 'Tổng quan giáo viên' })
+  await act(async () => finishLogout(new Response(null, { status: 500 })))
+  assert.equal(screen.queryByText(/chưa xác nhận được việc thu hồi phiên/), null)
+  assert.equal(window.location.hash, '#/teacher')
+  assert.equal(auth.store.getSession()?.user.role, 'TEACHER')
+})
 
 test('failed login shows a safe authentication message and stays signed out', async () => {
   loginRoute()
@@ -174,15 +214,15 @@ test('reload restores session with original expiry; store changes immediately up
   assert.ok(screen.getByRole('heading', { name: 'Tổng quan giáo viên' }))
   act(() => restored.store.setSession(fixture('STUDENT')))
   await screen.findByRole('heading', { name: 'Tổng quan học sinh' })
-  act(() => restored.logout())
+  act(() => restored.store.logout())
   await screen.findByRole('heading', { name: 'Chào mừng trở lại' })
   assert.equal(calls, 0)
 })
 
 test('expired restored access token refresh failure switches dashboard to Login', async () => {
-  const store = createSessionStore(dom.window.sessionStorage)
+  const store = createSessionStore(prismUrl, dom.window.sessionStorage)
   store.setSession(fixture())
-  dom.window.sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() - 1000))
+  dom.window.sessionStorage.setItem(expiryKey, String(Date.now() - 1000))
   let calls = 0
   const auth = createAuth(async (url) => {
     calls++
@@ -193,13 +233,13 @@ test('expired restored access token refresh failure switches dashboard to Login'
   await screen.findByRole('heading', { name: 'Chào mừng trở lại' })
   assert.equal(calls, 1)
   assert.equal(auth.store.getSession(), null)
-  assert.equal(dom.window.sessionStorage.getItem(SESSION_EXPIRY_KEY), null)
+  assert.equal(dom.window.sessionStorage.getItem(expiryKey), null)
 })
 
 test('expired session refresh succeeds once in StrictMode and keeps the UI signed in', async () => {
-  const store = createSessionStore(dom.window.sessionStorage)
+  const store = createSessionStore(prismUrl, dom.window.sessionStorage)
   store.setSession(fixture())
-  dom.window.sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() - 1000))
+  dom.window.sessionStorage.setItem(expiryKey, String(Date.now() - 1000))
   let calls = 0
   const auth = createAuth(async () => {
     calls++

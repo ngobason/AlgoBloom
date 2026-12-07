@@ -27,7 +27,7 @@ interface WorkspaceSubmitState {
 export function createWorkspaceSubmitStore(options: { createTracker?: SubmissionTrackerFactory } = {}) {
   let snapshot: WorkspaceSubmitState = { state: { phase: 'idle' }, ready: false, riskConfirmed: false }
   const listeners = new Set<() => void>()
-  let connection: { pipeline: ReturnType<typeof createSubmitPipeline>; tracker: ReturnType<typeof createSubmissionTracker>; analysis: ReturnType<typeof createBigOAnalysis>; draft: EditorDraftStore } | undefined
+  let connection: { pipeline: ReturnType<typeof createSubmitPipeline>; tracker: ReturnType<typeof createSubmissionTracker>; analysis: ReturnType<typeof createBigOAnalysis>; draft: EditorDraftStore; clearSelection: () => void } | undefined
   let owner: { store: AuthService['store']; baseUrl: string; generation: number } | undefined
   function publish(next: WorkspaceSubmitState) { snapshot = next; for (const listener of listeners) listener() }
   function busy() { return ['validating', 'formatting', 'submitting'].includes(snapshot.state.phase) }
@@ -39,32 +39,36 @@ export function createWorkspaceSubmitStore(options: { createTracker?: Submission
       const sameOwner = owner?.store === auth.store && owner.baseUrl === auth.baseUrl && owner.generation === auth.store.getGeneration()
       owner = { store: auth.store, baseUrl: auth.baseUrl, generation: auth.store.getGeneration() }
       const tracker = (options.createTracker ?? createSubmissionTracker)({ auth, draft })
-      let selected = tracker.getSnapshot().submission
+      let selected: SubmissionTrackingState['submission']
       const selectionListeners = new Set<() => void>()
+      function select(next: SubmissionTrackingState['submission']) {
+        if (selected === next) return
+        selected = next
+        if (selected) {
+          selected.subtask_timings.forEach(Object.freeze)
+          Object.freeze(selected.subtask_timings)
+          Object.freeze(selected)
+        }
+        for (const listener of selectionListeners) listener()
+      }
       const analysis = createBigOAnalysis({ auth, draft, selection: {
         getSnapshot: () => selected,
         subscribe(listener) { selectionListeners.add(listener); return () => { selectionListeners.delete(listener) } },
       } })
-      const entry = { pipeline: createPipeline({ auth, draft }), tracker, analysis, draft }
+      const entry = { pipeline: createPipeline({ auth, draft }), tracker, analysis, draft, clearSelection: () => select(undefined) }
       connection = entry
       publish({ state: entry.pipeline.getSnapshot(), ready: true, uncertain: sameOwner ? snapshot.uncertain : undefined, riskConfirmed: false })
       const seen = new WeakSet<object>()
       const unsubscribeAnalysis = analysis.subscribe(() => {
-        if (connection === entry) publish({ ...snapshot, analysis: analysis.getSnapshot(),
-          analysisOpen: analysis.getSnapshot().phase === 'cancelled' ? false : snapshot.analysisOpen })
+        if (connection !== entry) return
+        const state = analysis.getSnapshot()
+        publish({ ...snapshot, analysis: state,
+          analysisOpen: state.phase === 'loading' || (state.phase !== 'cancelled' && snapshot.analysisOpen) })
       })
       const unsubscribeTracker = entry.tracker.subscribe(() => {
-        const next = tracker.getSnapshot().submission
-        if (selected !== next) {
-          selected = next
-          if (selected) {
-            selected.subtask_timings.forEach(Object.freeze)
-            Object.freeze(selected.subtask_timings)
-            Object.freeze(selected)
-          }
-          for (const listener of selectionListeners) listener()
-        }
-        if (connection === entry) publish({ ...snapshot, tracking: entry.tracker.getSnapshot() })
+        const tracking = tracker.getSnapshot()
+        select(tracking.phase === 'completed' ? tracking.submission : undefined)
+        if (connection === entry) publish({ ...snapshot, tracking: tracker.getSnapshot() })
       })
       const unsubscribe = entry.pipeline.subscribe(() => {
         if (connection !== entry) return
@@ -99,12 +103,11 @@ export function createWorkspaceSubmitStore(options: { createTracker?: Submission
       }
     },
     confirmRisk(confirmed: boolean) { publish({ ...snapshot, riskConfirmed: confirmed }) },
-    analyze() {
-      const entry = connection
-      if (!entry || snapshot.tracking?.phase !== 'completed' || snapshot.tracking.submission?.status === 'CE' || snapshot.analysis?.phase === 'loading') return
-      publish({ ...snapshot, analysisOpen: true })
-      return entry.analysis.analyze()
+    resumeTracking() {
+      if (snapshot.ready && !busy() && snapshot.tracking?.canResume) connection?.tracker.resume()
     },
+    getAnalysisBlockReason() { return connection ? connection.analysis.getBlockReason() : 'invalid-submission' as const },
+    analyze() { return connection?.analysis.analyze() },
     closeAnalysis() { connection?.analysis.cancel(); publish({ ...snapshot, analysisOpen: false }) },
     submit() {
       const entry = connection
@@ -112,8 +115,9 @@ export function createWorkspaceSubmitStore(options: { createTracker?: Submission
       // Consume only the acknowledgement, even if this attempt never POSTs.
       // The earlier delivery remains unresolved throughout validation/retries.
       if (snapshot.riskConfirmed) publish({ ...snapshot, riskConfirmed: false })
+      // A completed tracker does not emit when cancelled.
+      entry.clearSelection()
       entry.tracker.cancel()
-      entry.analysis.cancel()
       publish({ ...snapshot, tracking: undefined })
       return entry.pipeline.submit(entry.draft.getSnapshot())
     },

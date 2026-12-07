@@ -19,6 +19,7 @@ export interface SubmissionTrackingState {
   readonly message?: string
   readonly httpStatus?: number
   readonly retryInMs?: number
+  readonly canResume?: boolean
   readonly reason?: CancelReason | 'duration' | 'request-timeout' | 'request-limit' | 'invalid-input' | 'invalid-response' | 'http' | 'network' | 'unexpected'
 }
 
@@ -40,6 +41,7 @@ interface TrackingRun {
   problemId: string
   userId: string
   sessionKey: string
+  signal?: AbortSignal
   deadline: number
   attempts: number
   retries: number
@@ -49,6 +51,8 @@ interface TrackingRun {
   cancelRequestDeadline?: () => void
   unsubscribe: (() => void)[]
 }
+
+type TrackingInput = { accepted: AcceptedSubmissionResponse; problemId: string; signal?: AbortSignal }
 
 /** Read-only, serial tracker. UI handoff (not wired here): when SubmitState is
  * accepted, call start({ accepted: state.submission, problemId: state.snapshot.problemId }).
@@ -77,6 +81,7 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
   const listeners = new Set<() => void>()
   let state: SubmissionTrackingState = { phase: 'idle', attempts: 0, retries: 0 }
   let active: TrackingRun | undefined
+  let paused: Pick<TrackingRun, 'sessionKey' | 'signal'> | undefined
   let disposed = false
 
   function sessionKey() {
@@ -100,7 +105,11 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
     cleanup(run)
     // An abort listener can synchronously start a newer run during cleanup.
     if (active || state !== previous) return
+    paused = next.canResume ? { sessionKey: run.sessionKey, signal: run.signal } : undefined
     publish({ ...state, retryInMs: undefined, ...next })
+  }
+  function timeout(run: TrackingRun, reason: 'duration' | 'request-timeout' | 'request-limit', message: string) {
+    finish(run, { phase: 'timeout', reason, message, canResume: true })
   }
   function cancel(run: TrackingRun, reason: CancelReason) {
     finish(run, { phase: 'cancelled', reason, message: 'Đã ngừng theo dõi. Tác vụ có thể vẫn đang xử lý trên máy chủ.',
@@ -110,14 +119,14 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
     if (active !== run || disposed) return false
     if (sessionKey() !== run.sessionKey) { cancel(run, 'session-changed'); return false }
     if (draft.getSnapshot().problemId.toLowerCase() !== run.problemId.toLowerCase()) { cancel(run, 'problem-changed'); return false }
-    if (now() >= run.deadline) { finish(run, { phase: 'timeout', reason: 'duration', message: 'Đã hết thời gian theo dõi; chưa kết luận tác vụ thất bại.' }); return false }
+    if (now() >= run.deadline) { timeout(run, 'duration', 'Đã hết thời gian theo dõi; chưa kết luận tác vụ thất bại.'); return false }
     return true
   }
 
   async function read(run: TrackingRun, stage: Stage): Promise<void> {
     if (!current(run) || run.request) return
     if (run.attempts >= limit) {
-      finish(run, { phase: 'timeout', reason: 'request-limit', message: 'Đã đạt giới hạn số lần theo dõi; chưa kết luận tác vụ thất bại.' }); return
+      timeout(run, 'request-limit', 'Đã đạt giới hạn số lần theo dõi; chưa kết luận tác vụ thất bại.'); return
     }
     const request = new AbortController()
     run.request = request
@@ -127,7 +136,7 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
     publish({ ...state, phase: stage === 'job' ? 'polling' : 'fetching-result', attempts: run.attempts, retryInMs: undefined, message: undefined, httpStatus: undefined })
     if (!current(run)) return
     run.cancelRequestDeadline = schedule(() => {
-      if (active === run && run.request === request) finish(run, { phase: 'timeout', reason: 'request-timeout', message: 'Yêu cầu đọc dữ liệu đã hết thời gian chờ. Chưa xác định được kết quả tác vụ.' })
+      if (active === run && run.request === request) timeout(run, 'request-timeout', 'Yêu cầu đọc dữ liệu đã hết thời gian chờ. Chưa xác định được kết quả tác vụ.')
     }, requestTimeout)
     try {
       if (stage === 'job') {
@@ -174,7 +183,7 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
         publish({ ...state, retries: run.retries, retryInMs: delay, httpStatus: error instanceof ApiError ? error.status : undefined,
           message: 'Tạm thời không đọc được dữ liệu. Sẽ thử đọc lại trong giới hạn theo dõi.' })
       } else {
-        finish(run, { phase: 'error', httpStatus: error instanceof ApiError ? error.status : undefined,
+        finish(run, { phase: 'error', canResume: transient, httpStatus: error instanceof ApiError ? error.status : undefined,
           reason: error instanceof WorkspaceValidationError || error instanceof ApiProtocolError || error instanceof ResourceCacheError ? 'invalid-response'
             : error instanceof ApiError ? 'http' : error instanceof TypeError ? 'network' : 'unexpected',
           message: 'Không thể tiếp tục đọc kết quả. Chưa kết luận tác vụ thất bại.' })
@@ -193,15 +202,39 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
     else run.cancelNext = schedule(() => { run.cancelNext = undefined; void read(run, nextStage) }, delay)
   }
 
+  function begin(input: TrackingInput, userId: string, previous?: SubmissionTrackingState) {
+    const stage = previous?.job?.status === 'COMPLETED' ? 'submission' : 'job'
+    const cache = (options.createCache ?? createWorkspaceResourceCache)({ baseUrl: auth.baseUrl, store: auth.store,
+      api: { getProblem: createWorkspaceApi(auth.apiClient).getProblem, getSubmission: api.getSubmission } })
+    const run: TrackingRun = { cache, accepted: Object.freeze({ ...input.accepted }), problemId: input.problemId, userId,
+      sessionKey: sessionKey(), signal: input.signal, deadline: now() + duration, attempts: 0, retries: 0, unsubscribe: [] }
+    paused = undefined
+    active = run
+    state = { phase: stage === 'job' ? 'polling' : 'fetching-result', accepted: run.accepted, problemId: run.problemId,
+      job: previous?.job, submission: previous?.submission, attempts: 0, retries: 0 }
+    const checkContext = () => { current(run) }
+    run.unsubscribe.push(auth.store.subscribe(checkContext), draft.subscribe(checkContext))
+    const abort = () => cancel(run, 'aborted')
+    input.signal?.addEventListener('abort', abort, { once: true })
+    run.unsubscribe.push(() => input.signal?.removeEventListener('abort', abort))
+    run.cancelDeadline = schedule(() => timeout(run, 'duration', 'Đã hết thời gian theo dõi; chưa kết luận tác vụ thất bại.'), duration)
+    if (input.signal?.aborted) abort()
+    else void read(run, stage)
+    return true
+  }
+
   return {
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    start(input: { accepted: AcceptedSubmissionResponse; problemId: string; signal?: AbortSignal }): boolean {
+    start(input: TrackingInput): boolean {
       if (disposed) return false
       const session = auth.store.getSession()
       if (!isAcceptedSubmissionResponse(input.accepted) || !isUuid(input.problemId) ||
           input.problemId.toLowerCase() !== draft.getSnapshot().problemId.toLowerCase() || session?.user.role !== 'STUDENT') {
-        if (!active) publish({ phase: 'error', attempts: 0, retries: 0, reason: 'invalid-input', message: 'Không thể theo dõi: thông tin tiếp nhận, đề bài hoặc phiên đăng nhập chưa hợp lệ.' })
+        if (!active) {
+          paused = undefined
+          publish({ phase: 'error', attempts: 0, retries: 0, reason: 'invalid-input', message: 'Không thể theo dõi: thông tin tiếp nhận, đề bài hoặc phiên đăng nhập chưa hợp lệ.' })
+        }
         return false
       }
       if (active && active.accepted.job_id.toLowerCase() === input.accepted.job_id.toLowerCase() &&
@@ -212,26 +245,27 @@ export function createSubmissionTracker(options: SubmissionPollingOptions & {
         cleanup(active)
         if (disposed || active || state !== previous) return false
       }
-      const cache = (options.createCache ?? createWorkspaceResourceCache)({ baseUrl: auth.baseUrl, store: auth.store,
-        api: { getProblem: createWorkspaceApi(auth.apiClient).getProblem, getSubmission: api.getSubmission } })
-      const run: TrackingRun = { cache, accepted: Object.freeze({ ...input.accepted }), problemId: input.problemId, userId: session.user.id,
-        sessionKey: sessionKey(), deadline: now() + duration, attempts: 0, retries: 0, unsubscribe: [] }
-      active = run
-      state = { phase: 'polling', accepted: run.accepted, problemId: run.problemId, attempts: 0, retries: 0 }
-      const checkContext = () => { current(run) }
-      run.unsubscribe.push(auth.store.subscribe(checkContext), draft.subscribe(checkContext))
-      const abort = () => cancel(run, 'aborted')
-      input.signal?.addEventListener('abort', abort, { once: true })
-      run.unsubscribe.push(() => input.signal?.removeEventListener('abort', abort))
-      run.cancelDeadline = schedule(() => finish(run, { phase: 'timeout', reason: 'duration', message: 'Đã hết thời gian theo dõi; chưa kết luận tác vụ thất bại.' }), duration)
-      if (input.signal?.aborted) abort()
-      else void read(run, 'job')
-      return true
+      return begin(input, session.user.id)
     },
-    cancel() { if (active) cancel(active, 'manual') },
+    resume(): boolean {
+      const { accepted, problemId, canResume } = state
+      const session = auth.store.getSession()
+      if (disposed || active || !paused || !canResume || !accepted || !problemId || paused.signal?.aborted ||
+          session?.user.role !== 'STUDENT' || sessionKey() !== paused.sessionKey ||
+          draft.getSnapshot().problemId.toLowerCase() !== problemId.toLowerCase()) return false
+      return begin({ accepted, problemId, signal: paused.signal }, session.user.id, state)
+    },
+    cancel() {
+      if (active) cancel(active, 'manual')
+      else if (paused) {
+        paused = undefined
+        publish({ ...state, phase: 'cancelled', reason: 'manual', canResume: false, message: 'Đã ngừng theo dõi.' })
+      }
+    },
     dispose() {
       if (disposed) return
       disposed = true
+      paused = undefined
       if (active) cancel(active, 'disposed')
       listeners.clear()
     },

@@ -1,8 +1,9 @@
 import { createAuthSession } from '../../features/auth/auth-client.ts'
+import { resolveApiBaseUrl } from './url.ts'
 
 /** No network activity until request() is explicitly called. */
 export const authSession = createAuthSession({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4010',
+  baseUrl: resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL),
 })
 export const apiClient = authSession.apiClient
 

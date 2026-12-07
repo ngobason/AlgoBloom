@@ -54,6 +54,17 @@ export function createManualWorkspaceHttp(context, auth, { scenario = 'tle' } = 
       return signedIn && input.refresh_token === auth.refresh_token
         ? reply(requestId, 200, auth) : error(requestId, 401, 'UNAUTHORIZED', 'Manual session is not available.')
     }
+    if (url.pathname === '/api/v1/auth/logout' && request.method === 'POST') {
+      const input = JSON.parse(request.postData)
+      if (typeof input.refresh_token !== 'string' || !input.refresh_token.trim()) {
+        return error(requestId, 400, 'BAD_REQUEST', 'refresh_token is required.')
+      }
+      if (input.refresh_token !== auth.refresh_token) {
+        return error(requestId, 401, 'UNAUTHORIZED', 'Invalid refresh token.')
+      }
+      signedIn = false
+      return reply(requestId, 204)
+    }
     const authorization = Object.entries(request.headers).find(([name]) => name.toLowerCase() === 'authorization')?.[1]
     if (!signedIn || authorization !== `Bearer ${auth.access_token}`) {
       return error(requestId, 401, 'UNAUTHORIZED', 'Sign in with the manual test account.')

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import type { WorkspaceSubmitStore } from './workspace-submit-store.ts'
 import type { BigOAnalysisState } from './big-o-analysis.ts'
+import { bigOBlockMessages } from './big-o-analysis.ts'
 
 function errorText(state: Extract<BigOAnalysisState, { phase: 'error' }>) {
   if (state.reason === 'invalid-response') return 'Không thể hiển thị phân tích vì dữ liệu phản hồi không hợp lệ.'
@@ -29,7 +30,7 @@ export default function BigOAnalysisDrawer({ store }: { store: WorkspaceSubmitSt
   const state = view.analysis
   return <dialog ref={dialog} className="big-o-drawer" aria-labelledby={`${id}-title`} onCancel={(event) => { event.preventDefault(); store.closeAnalysis() }}>
     <header><h2 id={`${id}-title`}>Phân tích Big-O &amp; Gợi ý</h2><button ref={close} type="button" className="secondary-button" onClick={() => store.closeAnalysis()}>Đóng phân tích</button></header>
-    {state?.phase === 'loading' && <p role="status">Đang phân tích bài nộp…</p>}
+    {state?.phase === 'loading' && <p role="status">{bigOBlockMessages.busy}</p>}
     {state?.phase === 'success' && <>
       {state.data.cached === true && <p className="cached-label">Cached</p>}
       <dl><dt>Độ phức tạp phát hiện</dt><dd>{state.data.detected_complexity}</dd><dt>Độ phức tạp mục tiêu</dt><dd>{state.data.target_complexity}</dd></dl>
@@ -42,6 +43,6 @@ export default function BigOAnalysisDrawer({ store }: { store: WorkspaceSubmitSt
       {state.status === 422 && state.apiError && <ul>{state.apiError.details.map((detail, index) => <li key={index}>{detail.field}: {detail.reason}</li>)}</ul>}
       {state.status !== 401 && state.status !== 403 && state.status !== 404 && <button type="button" className="secondary-button" onClick={() => { void store.analyze() }}>Thử phân tích lại</button>}
     </>}
-    {state?.phase === 'blocked' && <p role="alert">Bài nộp chưa đủ điều kiện phân tích. Vui lòng kiểm tra kết quả chấm.</p>}
+    {state?.phase === 'blocked' && <p role="alert">{bigOBlockMessages[state.reason]}</p>}
   </dialog>
 }

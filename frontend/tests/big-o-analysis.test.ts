@@ -19,7 +19,8 @@ const login = { access_token: 'unit-access', refresh_token: 'unit-refresh', toke
 const result = { submission_id: id, detected_complexity: 'O(N^2)', target_complexity: 'O(N log N)', bottleneck_summary: 'Nested loop.',
   socratic_hint: 'Which search can replace scanning?', guiding_questions: ['Why sorted?', 'Which binary search?'], cached: false }
 function submission(status: SubmissionDetail['status'] = 'TLE'): SubmissionDetail {
-  return { id, problem_id: problemId, student_id: userId, language: 'cpp20', source_code: 'int main() {}', created_at: date, status, score: 50, subtask_timings: [] }
+  return { id, problem_id: problemId, student_id: userId, language: 'cpp20', source_code: 'int main() {}', created_at: date, status, score: 50,
+    subtask_timings: [{ tier: 1, max_n: 100, status: 'AC', time_ms: 4, memory_kb: 3200, passed_cases: 1, total_cases: 1 }] }
 }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done }); return { promise, resolve } }
 function setup(context: TestContext, fetch?: typeof globalThis.fetch, initial = submission()) {
@@ -27,7 +28,7 @@ function setup(context: TestContext, fetch?: typeof globalThis.fetch, initial = 
   let currentProblem = problemId
   const selectionListeners = new Set<() => void>()
   const draftListeners = new Set<() => void>()
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   store.setSession(login)
   const calls: { url: string; init?: RequestInit }[] = []
   const apiClient = createApiClient({ baseUrl: 'http://localhost:4010', getAccessToken: () => store.getSession()?.access_token, fetch: async (url, init) => {
@@ -47,10 +48,11 @@ function setup(context: TestContext, fetch?: typeof globalThis.fetch, initial = 
   }
 }
 
-for (const status of ['AC', 'WA', 'TLE', 'MLE', 'RE', 'IE'] as const) {
+for (const status of ['AC', 'WA', 'TLE', 'MLE', 'RE'] as const) {
   test(`${status}: explicit request uses Gateway POST with no body/hash and preserves all fields`, async (context) => {
     const state = setup(context, undefined, submission(status))
     assert.equal(state.calls.length, 0)
+    assert.equal(state.core.getBlockReason(), undefined)
     state.core.subscribe(() => {})
     const response = await state.core.analyze()
     assert.equal(response.phase, 'success')
@@ -62,11 +64,38 @@ for (const status of ['AC', 'WA', 'TLE', 'MLE', 'RE', 'IE'] as const) {
     assert.equal(new Headers(state.calls[0].init?.headers).get('Authorization'), 'Bearer unit-access')
   })
 }
-for (const status of ['PENDING', 'RUNNING', 'CE'] as const) {
+for (const [status, reason] of [
+  ['PENDING', 'not-final'], ['RUNNING', 'not-final'], ['CE', 'compile-error'], ['IE', 'internal-error'],
+] as const) {
   test(`${status} blocks Analyze with zero HTTP requests`, async (context) => {
-    const state = setup(context, undefined, submission(status))
+    const candidate = submission(status)
+    if (status === 'CE' || status === 'IE') candidate.subtask_timings = []
+    const state = setup(context, undefined, candidate)
+    assert.equal(state.core.getBlockReason(), reason)
     const response = await state.core.analyze()
-    assert.deepEqual(response, { phase: 'blocked', reason: status === 'CE' ? 'compile-error' : 'not-final' })
+    assert.deepEqual(response, { phase: 'blocked', reason })
+    assert.equal(state.calls.length, 0)
+  })
+}
+for (const status of ['AC', 'WA', 'TLE', 'MLE', 'RE'] as const) {
+  test(`${status} without timings blocks the direct Analyze action with zero POSTs`, async (context) => {
+    const state = setup(context, undefined, { ...submission(status), subtask_timings: [] })
+    assert.equal(state.core.getBlockReason(), 'missing-timings')
+    assert.deepEqual(await state.core.analyze(), { phase: 'blocked', reason: 'missing-timings' })
+    assert.equal(state.calls.length, 0)
+  })
+}
+for (const [name, selection, reason] of [
+  ['missing result', undefined, 'invalid-submission'],
+  ['another problem', { ...submission(), problem_id: id }, 'invalid-submission'],
+  ['another student', { ...submission(), student_id: id }, 'session'],
+  ['invalid timing', { ...submission(), subtask_timings: [{ ...submission().subtask_timings[0], time_ms: -1 }] }, 'invalid-submission'],
+] satisfies [string, SubmissionDetail | undefined, string][]) {
+  test(`${name} blocks the direct Analyze action without POST`, async (context) => {
+    const state = setup(context)
+    state.select(selection)
+    assert.equal(state.core.getBlockReason(), reason)
+    assert.deepEqual(await state.core.analyze(), { phase: 'blocked', reason })
     assert.equal(state.calls.length, 0)
   })
 }
@@ -142,6 +171,7 @@ test('double click is blocked; token refresh in the same session keeps the reque
   const pending = deferred<Response>()
   const state = setup(context, () => pending.promise)
   const work = state.core.analyze()
+  assert.equal(state.core.getBlockReason(), 'busy')
   assert.deepEqual(await state.core.analyze(), { phase: 'blocked', reason: 'busy' })
   state.store.updateTokens({ ...login, access_token: 'rotated-unit-access' }, state.store.getSession()!)
   assert.equal(state.calls[0].init?.signal?.aborted, false)

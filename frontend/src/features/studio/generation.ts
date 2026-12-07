@@ -1,4 +1,5 @@
 import { ApiError } from '../../lib/api/errors.ts'
+import { isUuid } from '../workspace/validation.ts'
 import type { createStudioApi } from './api.ts'
 import type { AcceptedJobResponse, GenerateProblemRequest, Job } from './types.ts'
 
@@ -8,6 +9,21 @@ export interface GenerationState {
   job?: Job
   message?: string
 }
+
+export function getVerifiedProblemId(state: GenerationState): string | undefined {
+  const job = state.job
+  if (state.phase === 'completed' && job?.status === 'COMPLETED' && job.type === 'PROBLEM_GENERATE' &&
+    job.resource_type === 'PROBLEM' && isUuid(job.resource_id) && job.result?.verified === true) {
+    return job.resource_id
+  }
+}
+
+export function canResumeGeneration(state: GenerationState): state is GenerationState & { accepted: AcceptedJobResponse } {
+  const status = state.job?.status ?? state.accepted?.status
+  return state.phase === 'stopped' && state.accepted?.type === 'PROBLEM_GENERATE' &&
+    isUuid(state.accepted.job_id) && (status === 'PENDING' || status === 'RUNNING')
+}
+
 export interface PollingOptions {
   intervalMs?: number
   maxDurationMs?: number
@@ -46,40 +62,30 @@ export function createGenerationTracker(
   })
   let state: GenerationState = { phase: 'idle' }
   const listeners = new Set<() => void>()
-  let version = 0
   let controller: AbortController | undefined
   let cancelNext: (() => void) | undefined
   let cancelDeadline: (() => void) | undefined
 
   function publish(next: GenerationState) { state = next; for (const listener of listeners) listener() }
   function cancelWork() {
-    version++
     controller?.abort()
     controller = undefined
     cancelNext?.(); cancelNext = undefined
     cancelDeadline?.(); cancelDeadline = undefined
+  }
+  function beginWork(): AbortSignal {
+    cancelWork()
+    controller = new AbortController()
+    return controller.signal
   }
   function finish(next: GenerationState) { cancelWork(); publish(next) }
   function stop(message = 'Đã ngừng theo dõi theo yêu cầu. Job có thể vẫn đang xử lý trên máy chủ.') {
     if (state.phase === 'tracking') finish({ ...state, phase: 'stopped', message })
   }
 
-  async function start(request: GenerateProblemRequest): Promise<void> {
-    // Synchronous guard protects repeated clicks before React updates the button.
-    if (state.phase === 'submitting') return
-    cancelWork()
-    const current = version
-    const active = new AbortController()
-    controller = active
-    const isCurrent = () => current === version && !active.signal.aborted
-    publish({ phase: 'submitting' })
-    let accepted: AcceptedJobResponse
-    try { accepted = await api.generateProblem(request, active.signal) } catch (error) {
-      if (isCurrent()) finish({ phase: 'error', message: generationErrorMessage(error, 'generate') })
-      return
-    }
-    if (!isCurrent()) return
-    publish({ phase: 'tracking', accepted })
+  async function track(accepted: AcceptedJobResponse, signal: AbortSignal, previousJob?: Job): Promise<void> {
+    const isCurrent = () => !signal.aborted
+    publish({ phase: 'tracking', accepted, job: previousJob })
     if (!isCurrent()) return
     const started = now()
     let attempts = 0
@@ -91,7 +97,7 @@ export function createGenerationTracker(
       if (now() - started >= duration || attempts >= limit) { timedOut(); return }
       attempts++
       try {
-        const job = await api.getJob(accepted.job_id, active.signal)
+        const job = await api.getJob(accepted.job_id, signal)
         if (!isCurrent()) return
         if (now() - started >= duration) { timedOut(); return }
         const next = { accepted, job }
@@ -107,15 +113,43 @@ export function createGenerationTracker(
           else if (isCurrent()) cancelNext = schedule(() => { void poll() }, interval)
         }
       } catch (error) {
-        if (isCurrent()) finish({ ...state, phase: 'error', message: generationErrorMessage(error, 'poll') })
+        if (!isCurrent()) return
+        const message = generationErrorMessage(error, 'poll')
+        if (error instanceof TypeError) {
+          stop('Mất kết nối. Đã ngừng theo dõi; chưa kết luận job thất bại.')
+        } else if (error instanceof ApiError && (error.status === 429 || (error.status >= 500 && error.status < 600))) {
+          stop(`Đã ngừng theo dõi. ${message}`)
+        } else {
+          finish({ ...state, phase: 'error', message })
+        }
       }
     }
     // First detail read is immediate; subsequent reads are spaced after completion.
     await poll()
   }
 
+  async function start(request: GenerateProblemRequest): Promise<void> {
+    // The phase changes before awaiting the POST, so repeated clicks share one attempt.
+    if (state.phase === 'submitting') return
+    const signal = beginWork()
+    publish({ phase: 'submitting' })
+    if (signal.aborted) return
+    let accepted: AcceptedJobResponse
+    try { accepted = await api.generateProblem(request, signal) } catch (error) {
+      if (!signal.aborted) finish({ phase: 'error', message: generationErrorMessage(error, 'generate') })
+      return
+    }
+    if (!signal.aborted) await track(accepted, signal)
+  }
+
+  async function resume(): Promise<void> {
+    if (!canResumeGeneration(state)) return
+    const { accepted, job } = state
+    await track(accepted, beginWork(), job)
+  }
+
   return {
-    start, stop,
+    start, stop, resume,
     dispose: cancelWork,
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },

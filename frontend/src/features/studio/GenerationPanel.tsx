@@ -1,6 +1,9 @@
 import type { GenerationState } from './generation.ts'
+import { canResumeGeneration } from './generation.ts'
 
-export default function GenerationPanel({ state, onStop }: { state: GenerationState; onStop: () => void }) {
+export default function GenerationPanel({ state, onStop, onResume, onOpenProblem }: {
+  state: GenerationState; onStop: () => void; onResume: () => void; onOpenProblem?: () => void
+}) {
   const job = state.job
   const code = job?.error_code
   // Job messages can contain paths, source fragments or credentials; don't echo them.
@@ -20,9 +23,12 @@ export default function GenerationPanel({ state, onStop }: { state: GenerationSt
       <dl className="job-details"><dt>resource_type</dt><dd>{job?.resource_type}</dd><dt>resource_id (ID đề bài)</dt><dd>{job?.resource_id}</dd></dl>
       {typeof verified === 'boolean' && <p>Kết quả xác minh từ job (verified): <strong>{String(verified)}</strong></p>}
       {typeof tiers === 'number' && Number.isSafeInteger(tiers) && tiers >= 0 && <p>Số tầng đạt (tiers_passed): {tiers}</p>}
+      {verified !== true && <p className="muted">Chưa có xác minh thành công để mở đề bài.</p>}
+      {onOpenProblem && <button type="button" className="secondary-button" onClick={onOpenProblem}>Mở đề bài</button>}
     </>}
     {(state.phase === 'failed' || state.phase === 'error') && <p role="alert" className="form-error">{state.message}</p>}
     {state.phase === 'failed' && safeCode && <p>Mã lỗi từ job: {safeCode}</p>}
     {state.phase === 'stopped' && <p role="status">{state.message}</p>}
+    {canResumeGeneration(state) && <button type="button" className="secondary-button" onClick={onResume}>Tiếp tục theo dõi</button>}
   </section>
 }

@@ -264,7 +264,7 @@ test('Workspace aborts before requests and forwards an active AbortSignal unchan
 })
 
 test('Workspace reuses Auth-aware Bearer refresh and retries the same submission once', async () => {
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:8000')
   const authResponse: AuthResponse = { access_token: 'test-old-access', refresh_token: 'test-old-refresh', token_type: 'Bearer', expires_in: 3600, user: { id: userId, email: 'student@example.test', full_name: 'Test Student', role: 'STUDENT', created_at: date } }
   store.setSession(authResponse)
   const controller = new AbortController()

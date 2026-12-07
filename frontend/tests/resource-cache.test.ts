@@ -34,7 +34,7 @@ function submission(score = 50): SubmissionDetail {
 }
 
 function setup(fetch: typeof globalThis.fetch, baseUrl = 'http://localhost:4010') {
-  const store = createSessionStore()
+  const store = createSessionStore(baseUrl)
   store.setSession(session())
   const auth = createAuthSession({ baseUrl, store, fetch })
   const api = createWorkspaceApi(auth.apiClient)
@@ -149,9 +149,8 @@ test('server instances remain isolated even with identical user, generation and 
     seen.push([new URL(String(url)).origin, new Headers(init?.headers).get('If-None-Match')])
     return Response.json(problem(), { headers: { ETag: weakEtag } })
   }
-  const { cache, store } = setup(mockFetch)
-  const gatewayAuth = createAuthSession({ baseUrl: 'http://localhost:8000', store, fetch: mockFetch })
-  const gateway = createWorkspaceResourceCache({ baseUrl: 'http://localhost:8000', store, api: createWorkspaceApi(gatewayAuth.apiClient) })
+  const { cache } = setup(mockFetch)
+  const { cache: gateway } = setup(mockFetch, 'http://localhost:8000')
   await cache.getProblem(id)
   await gateway.getProblem(id)
   await cache.getProblem(id)

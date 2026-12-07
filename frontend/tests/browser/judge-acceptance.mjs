@@ -3,10 +3,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-export function createJudgeAcceptanceHttp({ send, origin, problem, userId, date }) {
+export function createJudgeAcceptanceHttp({ send, origin, problem, userId, date, auth }) {
   let mode = 'main'
   const runs = []
-  const counts = { post: 0, job: 0, result: 0, problem: 0, options: 0 }
+  const counts = { post: 0, job: 0, result: 0, problem: 0, options: 0, logout: 0 }
   const timings = [
     { tier: 1, max_n: 100, status: 'AC', time_ms: 4, memory_kb: 3200, passed_cases: 5, total_cases: 5 },
     { tier: 2, max_n: 1000, status: 'AC', time_ms: 48, memory_kb: 3456, passed_cases: 5, total_cases: 5 },
@@ -19,6 +19,15 @@ export function createJudgeAcceptanceHttp({ send, origin, problem, userId, date 
     let body
     let etag
     if (request.method === 'OPTIONS') { counts.options++; status = 204 }
+    else if (pathname === '/api/v1/auth/logout') {
+      assert.equal(request.method, 'POST')
+      assert.equal(Object.keys(request.headers).some((name) => name.toLowerCase() === 'authorization'), false)
+      const payload = JSON.parse(request.postData)
+      assert.deepEqual(Object.keys(payload), ['refresh_token'])
+      assert.ok(payload.refresh_token === auth.refresh_token, 'Logout must use the refresh token of the test session')
+      counts.logout++
+      status = 204
+    }
     else if (request.method === 'POST') {
       assert.equal(pathname, '/api/v1/submissions')
       counts.post++
@@ -48,13 +57,24 @@ export function createJudgeAcceptanceHttp({ send, origin, problem, userId, date 
       const conditional = Object.entries(request.headers).find(([name]) => name.toLowerCase() === 'if-none-match')?.[1] ?? null
       run.resultEtags.push(conditional)
       const index = run.results.length
-      const verdict = run.mode === 'ce' ? 'CE' : run.mode === 'waiting' ? ['PENDING', 'RUNNING'][Math.min(index, 1)]
+      const verdict = run.mode === 'ce' ? 'CE' : run.mode === 'ie' ? 'IE' : run.mode === 'waiting' ? ['PENDING', 'RUNNING'][Math.min(index, 1)]
         : run.mode === 'pending-result' ? ['PENDING', 'PENDING', 'RUNNING', 'TLE'][Math.min(index, 3)] : 'TLE'
       run.results.push(verdict)
       await delay(200)
       body = { id: run.submissionId, problem_id: run.payload.problem_id, student_id: userId, language: run.payload.language,
         source_code: run.payload.source_code, status: verdict, score: 50, subtask_timings: timings,
         max_time_ms: null, max_memory_kb: null, compiler_output: null, judged_at: null, created_at: date }
+      if (run.mode === 'ie' || run.mode === 'missing-timings') body.subtask_timings = []
+      if (run.mode === 'ce') {
+        body.score = 0
+        body.subtask_timings = []
+        body.max_time_ms = 0
+        body.max_memory_kb = 0
+      }
+      if (run.mode === 'ie') {
+        body.score = 0
+        body.compiler_output = 'private-internal-diagnostics'
+      }
       if (run.mode === 'pending-result') {
         etag = index < 2 ? 'W/"submission-pending-v1"' : '"submission-running-v2"'
         assert.equal(conditional, index === 0 ? null : index < 3 ? 'W/"submission-pending-v1"' : '"submission-running-v2"')
@@ -181,6 +201,7 @@ export async function runJudgeAcceptance({ send, evaluate, http, root, nextId })
     assert.equal(await evaluate(`!!document.querySelector('.monaco-editor')`), false)
   })
   assert.equal(http.counts.post, 7)
+  assert.equal(http.counts.logout, 1)
   await writeFile(path.join(root, 'test-results/judge-acceptance.json'), JSON.stringify({ result:'PASS', reports, counts:http.counts }, null, 2))
   return { reports, counts: http.counts, screenshot: 'test-results/judge-tle-four-subtasks.png' }
 }

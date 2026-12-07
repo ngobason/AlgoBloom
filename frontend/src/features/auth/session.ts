@@ -1,8 +1,14 @@
 import { InvalidAuthResponseError, isAuthResponse } from './types.ts'
 import type { Session } from './types.ts'
+import { normalizeBaseUrl } from '../../lib/api/url.ts'
 
-export const SESSION_STORAGE_KEY = 'algobloom.auth.session'
-export const SESSION_EXPIRY_KEY = 'algobloom.auth.expires-at'
+export function sessionStorageKeys(baseUrl: string) {
+  const scope = normalizeBaseUrl(baseUrl)
+  return {
+    sessionKey: `algobloom.auth.session:${scope}`,
+    expiryKey: `algobloom.auth.expires-at:${scope}`,
+  }
+}
 export type SessionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function browserStorage(): SessionStorage | undefined {
@@ -13,7 +19,10 @@ function browserStorage(): SessionStorage | undefined {
   }
 }
 
-export function createSessionStore(storage: SessionStorage | undefined = browserStorage()) {
+export function createSessionStore(serverUrl: string, storage: SessionStorage | undefined = browserStorage()) {
+  const baseUrl = normalizeBaseUrl(serverUrl)
+  // Legacy keys lack a server identity. Never restore or migrate them.
+  const { sessionKey, expiryKey } = sessionStorageKeys(baseUrl)
   let session: Session | null = null
   let expiresAt: number | null = null
   // Changes on login/logout, but not token rotation. Invalidates in-flight work.
@@ -22,8 +31,8 @@ export function createSessionStore(storage: SessionStorage | undefined = browser
 
   function removeStoredSession() {
     try {
-      storage?.removeItem(SESSION_STORAGE_KEY)
-      storage?.removeItem(SESSION_EXPIRY_KEY)
+      storage?.removeItem(sessionKey)
+      storage?.removeItem(expiryKey)
     } catch { /* Memory remains authoritative. */ }
   }
 
@@ -43,11 +52,11 @@ export function createSessionStore(storage: SessionStorage | undefined = browser
   }
 
   try {
-    const stored = storage?.getItem(SESSION_STORAGE_KEY)
+    const stored = storage?.getItem(sessionKey)
     if (stored) {
       session = validatedSession(JSON.parse(stored) as unknown)
-      const savedExpiry = Number(storage?.getItem(SESSION_EXPIRY_KEY))
-      // Older sessions have no expiry metadata. Revalidate them via refresh now.
+      const savedExpiry = Number(storage?.getItem(expiryKey))
+      // A scoped session without expiry metadata is revalidated via refresh now.
       expiresAt = Number.isFinite(savedExpiry) && savedExpiry > 0 ? savedExpiry : Date.now()
     }
   } catch {
@@ -61,8 +70,8 @@ export function createSessionStore(storage: SessionStorage | undefined = browser
     expiresAt = next ? Date.now() + next.expires_in * 1000 : null
     try {
       if (next) {
-        storage?.setItem(SESSION_STORAGE_KEY, JSON.stringify(next))
-        storage?.setItem(SESSION_EXPIRY_KEY, String(expiresAt))
+        storage?.setItem(sessionKey, JSON.stringify(next))
+        storage?.setItem(expiryKey, String(expiresAt))
       }
       else removeStoredSession()
     } catch {
@@ -73,6 +82,7 @@ export function createSessionStore(storage: SessionStorage | undefined = browser
   }
 
   return {
+    baseUrl,
     getSession: () => session,
     getExpiresAt: () => expiresAt,
     getGeneration: () => generation,

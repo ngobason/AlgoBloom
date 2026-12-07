@@ -1,4 +1,13 @@
 const API_PREFIX = '/api/v1'
+const DEFAULT_API_ORIGIN = 'http://localhost:8000'
+
+export function resolveApiBaseUrl(configuredUrl: string | undefined): string {
+  try {
+    return normalizeBaseUrl(configuredUrl ?? DEFAULT_API_ORIGIN)
+  } catch {
+    throw new Error('VITE_API_BASE_URL must be a non-empty HTTP(S) server origin, optionally ending in /api/v1.')
+  }
+}
 
 /** Accept a server origin, or an origin already ending in /api/v1. */
 export function normalizeBaseUrl(value: string): string {

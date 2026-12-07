@@ -1,4 +1,5 @@
 import type { createApiClient } from '../../lib/api/client.ts'
+import { ApiProtocolError } from '../../lib/api/errors.ts'
 import { InvalidAuthResponseError, isAuthResponse, isUser } from './types.ts'
 import type { AuthResponse, LoginRequest, RefreshTokenRequest, RegisterRequest, User } from './types.ts'
 
@@ -14,6 +15,10 @@ export function createAuthApi(client: ReturnType<typeof createApiClient>) {
     register: (body: RegisterRequest, signal?: AbortSignal) => authRequest('/auth/register', body, signal),
     login: (body: LoginRequest, signal?: AbortSignal) => authRequest('/auth/login', body, signal),
     refreshToken: (body: RefreshTokenRequest, signal?: AbortSignal) => authRequest('/auth/refresh', body, signal),
+    async logout(body: RefreshTokenRequest, signal?: AbortSignal): Promise<void> {
+      const { status } = await client.request('/auth/logout', { method: 'POST', json: body, auth: 'none', signal })
+      if (status !== 204) throw new ApiProtocolError(status, 'Expected HTTP 204 from logout.')
+    },
     async getCurrentUser(signal?: AbortSignal): Promise<User> {
       const { data } = await client.request<unknown>('/auth/me', { signal })
       if (!isUser(data)) throw new InvalidAuthResponseError()

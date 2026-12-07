@@ -3,9 +3,12 @@ import type { FormEvent } from 'react'
 import { authErrorMessage, validateAuthForm } from './form.ts'
 import type { AuthFields, AuthMode, FormErrors } from './form.ts'
 import { navigate } from './navigation.ts'
+import type { LogoutOutcome } from './auth-client.ts'
 import type { AuthService } from './use-session.ts'
 
-export default function AuthPage({ mode, auth }: { mode: AuthMode; auth: AuthService }) {
+export default function AuthPage({ mode, auth, logoutStatus }: {
+  mode: AuthMode; auth: AuthService; logoutStatus?: 'pending' | LogoutOutcome
+}) {
   const register = mode === 'register'
   const [fields, setFields] = useState<AuthFields>({ email: '', password: '', full_name: '', role: 'STUDENT' })
   const [errors, setErrors] = useState<FormErrors>({})
@@ -58,6 +61,8 @@ export default function AuthPage({ mode, auth }: { mode: AuthMode; auth: AuthSer
         <p className="eyebrow">{register ? 'BẮT ĐẦU CÙNG ALGOBLOOM' : 'TÀI KHOẢN ALGOBLOOM'}</p>
         <h2 id="auth-title">{title}</h2>
         <p className="muted">{register ? 'Điền thông tin và chọn vai trò của bạn.' : 'Đăng nhập để tiếp tục phiên học của bạn.'}</p>
+        {logoutStatus === 'pending' && <p className="muted" role="status">Đã đăng xuất trên trình duyệt. Đang xác nhận thu hồi phiên trên máy chủ…</p>}
+        {logoutStatus === 'unconfirmed' && <p className="form-error" role="alert">Đã đăng xuất trên trình duyệt, nhưng chưa xác nhận được việc thu hồi phiên trên máy chủ.</p>}
         <form onSubmit={(event) => { void submit(event) }} noValidate aria-busy={pending}>
           <fieldset disabled={pending}>
             {register && <div className="field">

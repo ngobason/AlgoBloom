@@ -105,6 +105,7 @@ form > .field-help { margin-top: 0.75rem; }
 .studio-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 2rem; align-items: start; }
 .studio-panel { min-width: 0; border: 1px solid #dce5dd; background: #fff; border-radius: 1rem; padding: clamp(1.25rem, 3vw, 2rem); }
 .studio-sidebar { display: grid; gap: 1.5rem; min-width: 0; }
+.studio-problem-preview { grid-column: 1 / -1; min-width: 0; }
 .studio-panel h2 { font-size: 1.4rem; }
 .studio-panel p { line-height: 1.6; }
 .studio-panel legend { font-weight: 600; }

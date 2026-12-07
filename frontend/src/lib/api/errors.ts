@@ -44,8 +44,8 @@ export class ApiError extends Error {
 export class ApiProtocolError extends Error {
   readonly status: number
 
-  constructor(status: number) {
-    super(`Expected a JSON response from API (HTTP ${status}).`)
+  constructor(status: number, message = `Expected a JSON response from API (HTTP ${status}).`) {
+    super(message)
     this.name = 'ApiProtocolError'
     this.status = status
   }

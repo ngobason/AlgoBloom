@@ -58,8 +58,13 @@ export async function runBigOAcceptance({ send, evaluate, http, root, nextId, or
   }
   async function launch(mode, name = mode) {
     http.setMode(mode)
-    await evaluate(`monaco.editor.getEditors()[0].setValue(${JSON.stringify(`// ${name}\nint main(){return 0;}`)})`)
-    await until(`document.querySelector('.submit-panel')?.dataset.phase==='idle'`, 'draft')
+    const draft = JSON.stringify(`// ${name}\nint main(){return 0;}`)
+    // A Monaco textarea can appear before the React draft listener is attached.
+    await until(`document.querySelector('.syntax-status')?.dataset.phase==='clean'`, 'editor initialized')
+    await evaluate(`monaco.editor.getEditors()[0].setValue(${draft})`)
+    await until(`monaco.editor.getEditors()[0]?.getValue()===${draft} &&
+      document.querySelector('.submit-panel')?.dataset.phase==='idle' &&
+      document.querySelector('.syntax-status')?.dataset.phase==='clean'`, 'draft')
     const count = http.counts.post
     await evaluate(`document.querySelector('.submit-panel button').click()`)
     await until(`document.querySelector('.submit-panel')?.dataset.phase==='accepted'`, 'submit')
@@ -125,13 +130,23 @@ export async function runBigOAcceptance({ send, evaluate, http, root, nextId, or
     await open('delayed'); await close(); await delay(1200)
     assert.equal(await evaluate(`!!${drawer}`), false)
   })
-  for (const mode of ['ce','waiting']) await record(`${mode}: zero Analyze`, async () => {
+  for (const mode of ['ce', 'ie', 'missing-timings', 'waiting']) await record(`${mode}: zero Analyze`, async () => {
     const before = http.analyses.length
     await launch(mode)
-    if (mode === 'ce') {
-      await until(`!!${trigger}`, 'CE control')
+    if (mode !== 'waiting') {
+      await until(`!!${trigger}`, 'blocked Analyze control')
       assert.equal(await evaluate(`${trigger}.disabled`), true)
       await evaluate(`${trigger}.click()`)
+      const message = { ce: 'Bài nộp lỗi biên dịch', ie: 'Hệ thống chấm gặp lỗi nội bộ', 'missing-timings': 'Bài nộp thiếu dữ liệu thời gian chấm' }[mode]
+      assert.ok(await evaluate(`document.querySelector('.submission-result-panel').textContent.includes(${JSON.stringify(message)})`))
+      assert.equal(await evaluate(`document.querySelector('.submission-result-panel').textContent.includes('private-internal-diagnostics')`), false)
+      if (mode === 'ce') {
+        assert.equal(await evaluate(`document.querySelector('.submission-verdict strong')?.textContent`), 'CE — Lỗi biên dịch')
+        assert.ok(await evaluate(`document.querySelector('.submission-result-panel').textContent.includes('Điểm: 0')`))
+        assert.ok(await evaluate(`document.querySelector('.submission-result-panel').textContent.includes('Chưa có dữ liệu thời gian theo từng tầng.')`))
+        assert.equal(await evaluate(`!!document.querySelector('.submission-timings')`), false)
+        assert.equal(await evaluate(`!!${drawer}`), false)
+      }
     } else {
       await until(`document.querySelector('.submission-result-panel')?.textContent.includes('đang chờ kết quả bài nộp cuối cùng')`, 'waiting result')
       await delay(2300)
@@ -159,6 +174,7 @@ export async function runBigOAcceptance({ send, evaluate, http, root, nextId, or
     assert.equal(http.analyses.length, before + 1)
     assert.equal(http.refreshCount(), 1)
   })
+  assert.equal(http.counts.logout, 1)
   const report = { result: 'PASS', reports, counts: http.counts, analyzePosts: http.analyses.length, authRefreshPosts: http.refreshCount(), screenshot: 'test-results/big-o-drawer-cached.png' }
   await writeFile(path.join(root, 'test-results/big-o-acceptance.json'), JSON.stringify(report, null, 2))
   return report

@@ -53,9 +53,15 @@ function problem(problemId = id, title = 'Longest Increasing Energy Chain'): Pro
 }
 
 function setup(fetch: typeof globalThis.fetch, role: 'TEACHER' | 'STUDENT' | null = 'STUDENT', baseUrl = 'http://localhost:4010') {
-  const store = createSessionStore(dom.window.sessionStorage)
+  const store = createSessionStore(baseUrl, dom.window.sessionStorage)
   if (role) store.setSession(session(role))
-  return createAuthSession({ baseUrl, store, fetch })
+  return createAuthSession({ baseUrl, store, fetch: (url, init) => {
+    if (new URL(String(url)).pathname === '/api/v1/auth/logout') {
+      assert.equal(init?.method, 'POST')
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    return fetch(url, init)
+  } })
 }
 
 function deferred<T>() {
@@ -386,7 +392,7 @@ for (const action of ['logout', 'unmount'] as const) {
 
 test('restored session keeps a direct Workspace route and uses the injected Gateway origin', async () => {
   setup(async () => Response.json(problem()), 'STUDENT', 'http://localhost:8000')
-  const store = createSessionStore(dom.window.sessionStorage)
+  const store = createSessionStore('http://localhost:8000', dom.window.sessionStorage)
   const auth = createAuthSession({ baseUrl: 'http://localhost:8000', store, fetch: async (url) => {
     assert.equal(String(url), `http://localhost:8000/api/v1/problems/${id}`)
     return Response.json(problem())

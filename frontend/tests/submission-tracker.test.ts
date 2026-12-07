@@ -74,7 +74,7 @@ type Api = Pick<ReturnType<typeof createWorkspaceApi>, 'getJob' | 'getSubmission
 function setup(context: TestContext, handlers: Partial<Api> = {}, limits: SubmissionPollingOptions = {}) {
   const clock = fakeClock()
   const calls: { stage: 'job' | 'submission'; id: string; signal?: AbortSignal }[] = []
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   store.setSession(login)
   let sessionListeners = 0
   const watchedStore = { ...store, subscribe(listener: () => void) {
@@ -120,7 +120,7 @@ function httpError(status: number) { return new ApiError(new Response(null, { st
 function etagSetup(context: TestContext, respond: (read: number, signal?: AbortSignal | null) => Response | Promise<Response>,
   limits: SubmissionPollingOptions = {}, baseUrl = 'http://localhost:4010') {
   const clock = fakeClock()
-  const store = createSessionStore()
+  const store = createSessionStore(baseUrl)
   store.setSession(login)
   const editor = createEditorDraftStore(problemId)
   let selectedProblem = problemId
@@ -388,6 +388,7 @@ test('304 without a cached Submission body retries unconditionally once, then er
   assert.equal(state.tracker.getSnapshot().phase, 'error')
   assert.equal(state.tracker.getSnapshot().reason, 'invalid-response')
   assert.equal(state.tracker.getSnapshot().submission, undefined)
+  assert.equal(state.tracker.resume(), false)
   assert.equal(state.calls.filter(({ stage }) => stage === 'submission').length, 2)
 })
 
@@ -400,6 +401,7 @@ for (const stage of ['job', 'submission'] as const) {
       assert.equal(state.tracker.getSnapshot().phase, 'error')
       assert.equal(state.tracker.getSnapshot().httpStatus, status)
       assert.equal(state.tracker.getSnapshot().retries, 0)
+      assert.equal(state.tracker.resume(), false)
       assert.equal(state.clock.count() + state.listeners(), 0)
     })
   }
@@ -408,8 +410,12 @@ for (const stage of ['job', 'submission'] as const) {
 for (const failure of ['network', 429, 500, 503] as const) {
   for (const stage of ['job', 'submission'] as const) {
     test(`${failure} at ${stage} retries GET with bounded backoff then stops without Job FAILED`, async (context) => {
-      const reject = async () => { throw failure === 'network' ? new TypeError('Connection lost') : httpError(failure) }
-      const state = setup(context, stage === 'job' ? { getJob: reject } : { getSubmission: reject }, { maxRetries: 2 })
+      let recover = false
+      async function reject(): Promise<never> { throw failure === 'network' ? new TypeError('Connection lost') : httpError(failure) }
+      const handlers = stage === 'job'
+        ? { getJob: () => recover ? Promise.resolve(job()) : reject() }
+        : { getSubmission: () => recover ? Promise.resolve(detail()) : reject() }
+      const state = setup(context, handlers, { maxRetries: 2 })
       state.start(); await setImmediate()
       assert.equal(state.tracker.getSnapshot().retryInMs, 2000)
       await state.clock.advance(1999)
@@ -424,6 +430,17 @@ for (const failure of ['network', 429, 500, 503] as const) {
       assert.equal(state.clock.count() + state.listeners(), 0)
       await state.clock.advance(120000)
       assert.equal(state.calls.filter((call) => call.stage === stage).length, 3)
+      assert.equal(state.tracker.getSnapshot().accepted?.job_id, jobId)
+      assert.equal(state.tracker.getSnapshot().accepted?.submission_id, submissionId)
+      recover = true
+      const previous = state.calls.length
+      assert.equal(state.tracker.resume(), true)
+      assert.equal(state.tracker.resume(), false)
+      await setImmediate()
+      assert.equal(state.tracker.getSnapshot().phase, 'completed')
+      assert.equal(state.tracker.resume(), false)
+      assert.deepEqual(state.calls.slice(previous).map(({ stage, id }) => [stage, id]),
+        stage === 'job' ? [['job', jobId], ['submission', submissionId]] : [['submission', submissionId]])
     })
   }
 }
@@ -473,6 +490,9 @@ for (const reason of ['duration', 'request-timeout', 'request-limit'] as const) 
     await state.clock.advance(reason === 'request-limit' ? 2000 : 1000)
     assert.equal(state.tracker.getSnapshot().phase, 'timeout')
     assert.equal(state.tracker.getSnapshot().reason, reason)
+    assert.equal(state.tracker.getSnapshot().canResume, true)
+    assert.equal(state.tracker.getSnapshot().accepted?.job_id, jobId)
+    assert.equal(state.tracker.getSnapshot().accepted?.submission_id, submissionId)
     if (reason !== 'request-limit') assert.equal(state.calls[0].signal?.aborted, true)
     assert.equal(state.clock.count() + state.listeners(), 0)
     const terminal = state.tracker.getSnapshot()
@@ -480,6 +500,67 @@ for (const reason of ['duration', 'request-timeout', 'request-limit'] as const) 
     await setImmediate()
     assert.equal(state.tracker.getSnapshot(), terminal)
     assert.equal(state.calls.length, 1)
+  })
+}
+
+test('Resume after a result timeout reads only Submission and uses scoped ETags within the new run', async (context) => {
+  const late = deferred<Response>()
+  const state = etagSetup(context, read => {
+    if (read === 1) return late.promise
+    if (read === 2) return Response.json({ ...submission(), status: 'RUNNING' }, { headers: { ETag: 'W/"resumed"' } })
+    if (read === 3) return new Response(null, { status: 304 })
+    return Response.json(submission())
+  }, { requestTimeoutMs: 1000 })
+  state.start(); await setImmediate()
+  await state.clock.advance(1000)
+  assert.equal(state.resultRequests()[0].signal?.aborted, true)
+  assert.equal(state.tracker.getSnapshot().job?.status, 'COMPLETED')
+  assert.equal(state.tracker.resume(), true)
+  late.resolve(Response.json({ ...submission(), status: 'CE' }))
+  await setImmediate()
+  assert.equal(state.tracker.getSnapshot().phase, 'fetching-result')
+  await state.clock.advance(2000)
+  assert.equal(state.tracker.getSnapshot().submission?.status, 'RUNNING')
+  await state.clock.advance(2000)
+  assert.equal(state.tracker.getSnapshot().submission?.status, 'TLE')
+  assert.deepEqual(state.resultRequests().map(({ path, etag }) => [path, etag]), [
+    [`/api/v1/submissions/${submissionId}`, null], [`/api/v1/submissions/${submissionId}`, null],
+    [`/api/v1/submissions/${submissionId}`, 'W/"resumed"'], [`/api/v1/submissions/${submissionId}`, 'W/"resumed"'],
+  ])
+  assert.equal(state.requests.filter(({ path }) => path.includes('/jobs/')).length, 1)
+})
+
+test('paused tracking cannot resume under a new login by the same student', async (context) => {
+  const state = setup(context, { getJob: async () => { throw new TypeError('Offline') } }, { maxRetries: 0 })
+  state.start(); await setImmediate()
+  state.store.setSession(login)
+  assert.equal(state.tracker.resume(), false)
+  assert.equal(state.calls.length, 1)
+})
+
+for (const action of ['new submission', 'new session', 'unmount'] as const) {
+  test(`${action} aborts a resumed read and keeps its late result out`, async (context) => {
+    const pending = deferred<Job>()
+    let reads = 0
+    const state = setup(context, { getJob: async (id) => {
+      if (id === nextJobId) return job('COMPLETED', id)
+      if (++reads === 1) throw new TypeError('Offline')
+      return pending.promise
+    } }, { maxRetries: 0 })
+    state.start(); await setImmediate()
+    assert.equal(state.tracker.resume(), true)
+    if (action === 'new submission') assert.equal(state.start(nextAccepted), true)
+    else if (action === 'new session') state.store.setSession(login)
+    else state.tracker.dispose()
+    assert.equal(state.calls[1].signal?.aborted, true)
+    pending.resolve(job())
+    await setImmediate()
+    const result = state.tracker.getSnapshot()
+    assert.equal(state.clock.count(), 0)
+    assert.equal(state.tracker.resume(), false)
+    if (action === 'new submission') assert.equal(result.submission?.id, nextSubmissionId)
+    else assert.equal(result.submission, undefined)
+    if (action === 'new session') assert.equal(result.accepted, undefined)
   })
 }
 
@@ -492,7 +573,7 @@ for (const action of ['abort', 'cancel', 'dispose', 'logout', 'login', 'problem'
     if (action === 'abort') controller.abort()
     if (action === 'cancel') state.tracker.cancel()
     if (action === 'dispose') state.tracker.dispose()
-    if (action === 'logout') state.auth.logout()
+    if (action === 'logout') state.store.logout()
     if (action === 'login') state.store.setSession(login)
     if (action === 'problem') state.problem(nextProblemId)
     assert.equal(state.tracker.getSnapshot().phase, 'cancelled')
@@ -592,14 +673,14 @@ for (const patch of [{ type: 'PROBLEM_GENERATE' }, { job_id: 'invalid' }, { subm
 test('wrong Problem or signed-out context never starts tracking', (context) => {
   const state = setup(context)
   assert.equal(state.tracker.start({ accepted, problemId: nextProblemId }), false)
-  state.auth.logout()
+  state.store.logout()
   assert.equal(state.start(), false)
   assert.equal(state.calls.length + state.clock.count() + state.listeners(), 0)
 })
 
 test('real Workspace API + Auth refreshes a 401 GET safely, uses IDs rather than poll_url and never POSTs a Submission', async (context) => {
   const clock = fakeClock()
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   store.setSession(login)
   const requests: { path: string; method?: string; token: string | null }[] = []
   let jobReads = 0
@@ -628,7 +709,7 @@ test('real Workspace API + Auth refreshes a 401 GET safely, uses IDs rather than
 
 test('real Auth refresh failure logs out and cancels tracking rather than treating 401 as a Job failure', async (context) => {
   const clock = fakeClock()
-  const store = createSessionStore()
+  const store = createSessionStore('http://localhost:4010')
   store.setSession(login)
   const requests: string[] = []
   const auth = createAuthSession({ store, baseUrl: 'http://localhost:4010', fetch: async (url) => {
