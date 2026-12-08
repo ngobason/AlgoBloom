@@ -1,0 +1,37 @@
+{
+  "problem_title": "Longest Subarray With Sum At Most S (positive values)",
+  "target_complexity": "O(N)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; long long s; cin >> n >> s;\n    vector<long long> a(n);\n    for (auto& x : a) cin >> x;\n    int best = 0, l = 0;\n    long long sum = 0;\n    for (int r = 0; r < n; ++r) {\n        sum += a[r];\n        while (sum > s) {\n            sum -= a[l];\n            l++;\n        }\n        best = max(best, r - l + 1);\n    }\n    cout << best << \"\\n\";\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 3020
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 4,
+      "memory_kb": 3476
+    }
+  ]
+}

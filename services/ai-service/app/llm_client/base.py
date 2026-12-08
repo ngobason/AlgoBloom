@@ -17,20 +17,40 @@ class LLMRequest:
 class ProviderError(Exception):
     """A failed provider call.
 
-    status is the provider HTTP status, or None for a connection error. Only 429, 503 and
-    connection errors are retried; anything else fails the request immediately.
+    status is the provider HTTP status, or None for a connection error. 429, transient 5xx
+    (500/502/503/504, as the provider recommends) and connection errors are retried; anything
+    else (400/401/403/404, misconfiguration) fails the request immediately. `retryable` can be
+    forced to False for local errors that would never succeed on retry.
     """
 
-    RETRYABLE_STATUSES = frozenset({429, 503})
+    RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
-    def __init__(self, status: int | None, message: str, retry_after_s: float | None = None):
+    def __init__(
+        self,
+        status: int | None,
+        message: str,
+        retry_after_s: float | None = None,
+        *,
+        retryable: bool | None = None,
+    ):
         super().__init__(message)
         self.status = status
         self.retry_after_s = retry_after_s
+        self._retryable = retryable
 
     @property
     def retryable(self) -> bool:
+        if self._retryable is not None:
+            return self._retryable
         return self.status is None or self.status in self.RETRYABLE_STATUSES
+
+
+class ModelOutputError(Exception):
+    """The provider answered, but not with usable output (blocked, truncated, empty).
+
+    The message is a short reason without prompt or answer content; it becomes an
+    INVALID_MODEL_OUTPUT detail.
+    """
 
 
 class LLMClient(Protocol):

@@ -1,0 +1,34 @@
+{
+  "conditions": {
+    "started_utc": "2026-11-30T10:11:50+00:00",
+    "commit": "2658b04",
+    "base_url": "http://localhost:8001",
+    "endpoint": "POST /internal/ai/analyze-complexity",
+    "mock_ai": true,
+    "concurrency": 50,
+    "server_workers": 2,
+    "server_cpus": 2.0,
+    "warmup_s": 5.0,
+    "duration_s": 15.0,
+    "measured_s": 15.03,
+    "request_bytes": 1077,
+    "client_host": "Darwin arm64, Python 3.12.14",
+    "note": "config=cache-w2 server_image_commit=2658b04 docker --memory 1g MOCK_AI=true client=same Mac (shares CPU with Docker VM) round=3 loadavg= 4.68 4.65 4.21 "
+  },
+  "results": {
+    "requests": 30610,
+    "throughput_rps": 2036.5,
+    "successful": 30610,
+    "error_rate": 0.0,
+    "latency_ms": {
+      "p50": 27.62,
+      "p95": 37.51,
+      "p99": 52.05,
+      "mean": 24.5,
+      "max": 73.12
+    },
+    "status_counts": {
+      "200": 30610
+    }
+  }
+}

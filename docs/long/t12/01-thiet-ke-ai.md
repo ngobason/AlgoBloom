@@ -69,12 +69,12 @@ Phân tích timings phải xét trường hợp TLE là quan sát bị chặn b�
 |---|---|
 | Thiếu/sai internal key | 401, không gọi provider |
 | Input không đúng schema | 422, thông tin lỗi đã lọc |
-| Provider 429/503 | Backoff có jitter, số lần và tổng thời gian giới hạn |
+| Provider 429/5xx, lỗi kết nối | Backoff có jitter, số lần và tổng thời gian giới hạn (W14: mở rộng từ 429/503 sang 500/502/504 theo khuyến nghị của provider) |
 | Provider timeout | Dừng theo deadline, trả lỗi kiểm soát |
 | Model trả JSON/schema sai | Không chuyển response lỗi thành candidate thành công |
 | Hết retry | Dừng, báo lỗi rõ ràng để Gateway xử lý job |
 
-Không retry lỗi input/auth. `MAX_RETRIES` là số lần gọi lại **sau** lần đầu (`3` nghĩa là tối đa 4 lần gọi provider). Mỗi request có tổng deadline: `ANALYZE_DEADLINE_MS=25000` vì `/analyze` là lời gọi đồng bộ của API public, và `GENERATE_DEADLINE_MS=90000` vì sinh đề chạy trong job bất đồng bộ. Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline. Output sai schema không được hỏi lại model ở P0, để tiết kiệm quota.
+Không retry lỗi input/auth. `MAX_RETRIES` là số lần gọi lại **sau** lần đầu (`3` nghĩa là tối đa 4 lần gọi provider). Mỗi request có tổng deadline: `ANALYZE_DEADLINE_MS=25000` vì `/analyze` là lời gọi đồng bộ của API public, và `GENERATE_DEADLINE_MS=90000` vì sinh đề chạy trong job bất đồng bộ (T14 nâng lên 45000 và 300000 theo số đo live). Tôn trọng Retry-After nếu hợp lệ nhưng không vượt tổng deadline. Output sai schema không được hỏi lại model ở P0, để tiết kiệm quota.
 
 Mã lỗi nội bộ đề xuất: `UNAUTHORIZED` (401), `VALIDATION_ERROR` / `UNSATISFIABLE_REQUEST` (422), `INVALID_MODEL_OUTPUT` (502), `UPSTREAM_RATE_LIMITED` / `UPSTREAM_UNAVAILABLE` (503 kèm Retry-After), `UPSTREAM_TIMEOUT` (504) và `INTERNAL_ERROR` (500). Envelope giống `ErrorResponse` public, có thêm `retryable`. Bảng mapping sang job/public error nằm trong [README AI Service](../../../services/ai-service/README.md) và chờ Khánh xác nhận. Phần này không thay đổi error contract public hiện hành.
 
@@ -93,7 +93,7 @@ Rút ra từ việc rà soát các tình huống khó trên hợp đồng hiện
 | R1 | Reference C++ do AI sinh bị sai (ví dụ tràn `int`) nhưng vẫn chạy kịp thời gian | Judge lấy output của reference làm đáp án, nên học sinh làm đúng lại bị WA | `verify_jobs` hiện không gửi `sample_cases`. Đề xuất thêm trường này để Judge đối chiếu output của reference với ví dụ trong đề (P0); oracle brute force độc lập trên N nhỏ ở P1 (#16/#17) | Long + Nam | T13 (sample), P1 (oracle) |
 | R2 | Đề có nhiều đáp án đúng ("in ra một cách bất kỳ") | Judge so khớp chính xác nên đáp án đúng khác cách bị WA | Prompt yêu cầu output duy nhất; bước validate từ chối đề kiểu "bất kỳ". Checker riêng nằm ngoài P0 | Long | T13 |
 | R3 | Generator không tái lập theo seed, vượt constraints hoặc quá chậm ở N=10⁵ | Test không ổn định hoặc không hợp lệ | Judge chạy generator 2 lần cùng seed rồi so hash, có time limit riêng cho generator; AI kiểm tra `generator_code` đọc `sys.argv` | Nam + Long | T13 |
-| R4 | `/analyze` là lời gọi đồng bộ, còn retry/backoff có thể kéo dài | Vượt timeout của proxy hoặc client | `ANALYZE_DEADLINE_MS=25000`, timeout của Gateway lớn hơn deadline này; phương án thay thế là job bất đồng bộ `SUBMISSION_ANALYZE` (đổi hợp đồng public) | Long + Khánh | T13 |
+| R4 | `/analyze` là lời gọi đồng bộ, còn retry/backoff có thể kéo dài | Vượt timeout của proxy hoặc client | `ANALYZE_DEADLINE_MS` (25000 ở T12, 45000 từ T14), timeout của Gateway lớn hơn deadline này; phương án thay thế là job bất đồng bộ `SUBMISSION_ANALYZE` (đổi hợp đồng public) | Long + Khánh | T13 |
 | R5 | Timings không đủ để kết luận: tier nhỏ dưới độ phân giải đo, tier TLE bị cắt ở time limit | Chẩn đoán Big-O sai hoặc quá tự tin | Coi TLE là cận dưới, dựa vào cấu trúc code, nêu giới hạn trong `bottleneck_summary`; có thể thêm trường `confidence` tùy chọn (đổi schema) | Long | T13 |
 | R6 | Python đúng thuật toán nhưng TLE vì dùng chung time limit với C++ | AI kết luận nhầm là thuật toán chưa tối ưu | Prompt dùng `language` và xét tỷ lệ tăng thời gian giữa các tier; time limit riêng theo ngôn ngữ cần nhóm quyết | Nhóm | T13 |
 | R7 | Prompt injection trong `source_code` hoặc gợi ý lộ lời giải | Lộ lời giải, sai nhiệm vụ | Prompt coi code là dữ liệu; bộ lọc output từ chối hint chứa code block, trả `INVALID_MODEL_OUTPUT` | Long | T13 |

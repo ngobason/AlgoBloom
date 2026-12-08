@@ -33,6 +33,18 @@ ANALYZE_REQUEST = {
 }
 
 
+class FixedLLM:
+    """Answers every request with the same text (stand-in for a model)."""
+
+    model_version = "fixed-test"
+
+    def __init__(self, text: str):
+        self.text = text
+
+    async def complete_json(self, request):
+        return self.text
+
+
 class FakeClock:
     """Monotonic clock advanced only by the fake sleep, so backoff tests run instantly."""
 
@@ -50,7 +62,9 @@ class FakeClock:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(internal_api_key=API_KEY, mock_ai=True, _env_file=None)
+    # Most tests use a stand-in model that gives one answer to every call; the hint review
+    # (a second call) is covered in tests/test_hint_review.py.
+    return Settings(internal_api_key=API_KEY, mock_ai=True, hint_review=False, _env_file=None)
 
 
 @pytest.fixture

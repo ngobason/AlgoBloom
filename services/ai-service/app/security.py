@@ -15,6 +15,8 @@ from fastapi import FastAPI, Request, Response
 
 from app.errors import AIErrorCode, AIServiceError, error_response
 
+error_log = logging.getLogger("algobloom.ai")
+
 API_KEY_HEADER = "X-Internal-API-Key"
 REQUEST_ID_HEADER = "X-Request-ID"
 PUBLIC_PATHS = frozenset({"/health"})
@@ -52,7 +54,16 @@ def install(app: FastAPI, internal_api_key: str) -> None:
                 request_id,
             )
         else:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception:
+                # Handled here (not only by the app-level handler) so the failure gets an access-log
+                # line and is not re-raised to the server, which would log a second traceback.
+                error_log.exception("unhandled error request_id=%s", request_id)
+                response = error_response(
+                    AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."),
+                    request_id,
+                )
             response.headers[REQUEST_ID_HEADER] = request_id
 
         log.info(

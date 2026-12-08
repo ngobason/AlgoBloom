@@ -1,0 +1,37 @@
+{
+  "problem_title": "Next Greater Element To The Right",
+  "target_complexity": "O(N)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<long long> a(n);\n    for (auto& x : a) cin >> x;\n    vector<int> ans(n, -1);\n    stack<int> st;\n    for (int i = 0; i < n; ++i) {\n        while (!st.empty() && a[st.top()] < a[i]) {\n            ans[st.top()] = i + 1;\n            st.pop();\n        }\n        st.push(i);\n    }\n    for (int i = 0; i < n; ++i) cout << ans[i] << (i + 1 == n ? '\\n' : ' ');\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 3148
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 7,
+      "memory_kb": 4372
+    }
+  ]
+}
