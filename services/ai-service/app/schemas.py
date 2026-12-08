@@ -80,6 +80,9 @@ def generate_business_rules(problem: dict[str, Any]) -> list[ErrorDetail]:
         details.append(ErrorDetail("subtask_tiers", "max_n must be 100, 1000, 10000, 100000 in tier order"))
     if sum(t.get("points", 0) for t in tiers) != 100:
         details.append(ErrorDetail("subtask_tiers", "points must sum to 100"))
+    generator = problem.get("generator_code")
+    if isinstance(generator, str) and "sys.argv" not in generator:
+        details.append(ErrorDetail("generator_code", "must read N and seed from sys.argv"))
     return details
 
 

@@ -1,0 +1,355 @@
+{
+  "conditions": {
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "thinking_level": "provider default",
+    "temperature": "provider default",
+    "max_output_tokens": null,
+    "started_utc": "2026-11-30T17:04:51+00:00",
+    "commit": "b9122e8",
+    "max_retries": 3,
+    "delay_between_calls_s": 1.0,
+    "analyze_repeats": 3,
+    "program_checks": "docker",
+    "analyze_timings": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da)",
+    "python": "3.12.14",
+    "aborted": "the first 3 calls failed (UPSTREAM_TIMEOUT); check the key, model id and quota",
+    "finished_utc": "2026-11-30T17:20:01+00:00"
+  },
+  "analyze": {
+    "cases": 27,
+    "answered": 27,
+    "by_group": {
+      "all cases": {
+        "model": {
+          "count": 27,
+          "of": 27,
+          "pct": 100.0,
+          "ci95": [
+            87.5,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 10,
+          "of": 27,
+          "pct": 37.0,
+          "ci95": [
+            21.5,
+            55.8
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 20,
+          "of": 27,
+          "pct": 74.1,
+          "ci95": [
+            55.3,
+            86.8
+          ]
+        }
+      },
+      "verdict AC": {
+        "model": {
+          "count": 12,
+          "of": 12,
+          "pct": 100.0,
+          "ci95": [
+            75.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 12,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            24.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 8,
+          "of": 12,
+          "pct": 66.7,
+          "ci95": [
+            39.1,
+            86.2
+          ]
+        }
+      },
+      "verdict TLE": {
+        "model": {
+          "count": 15,
+          "of": 15,
+          "pct": 100.0,
+          "ci95": [
+            79.6,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 10,
+          "of": 15,
+          "pct": 66.7,
+          "ci95": [
+            41.7,
+            84.8
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 12,
+          "of": 15,
+          "pct": 80.0,
+          "ci95": [
+            54.8,
+            93.0
+          ]
+        }
+      },
+      "slower than target": {
+        "model": {
+          "count": 17,
+          "of": 17,
+          "pct": 100.0,
+          "ci95": [
+            81.6,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 10,
+          "of": 17,
+          "pct": 58.8,
+          "ci95": [
+            36.0,
+            78.4
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 12,
+          "of": 17,
+          "pct": 70.6,
+          "ci95": [
+            46.9,
+            86.7
+          ]
+        }
+      },
+      "matches target": {
+        "model": {
+          "count": 9,
+          "of": 9,
+          "pct": 100.0,
+          "ci95": [
+            70.1,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 9,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            29.9
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 8,
+          "of": 9,
+          "pct": 88.9,
+          "ci95": [
+            56.5,
+            98.0
+          ]
+        }
+      },
+      "faster than target": {
+        "model": {
+          "count": 1,
+          "of": 1,
+          "pct": 100.0,
+          "ci95": [
+            20.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        }
+      },
+      "verdict rule wrong": {
+        "model": {
+          "count": 7,
+          "of": 7,
+          "pct": 100.0,
+          "ci95": [
+            64.6,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 1,
+          "of": 7,
+          "pct": 14.3,
+          "ci95": [
+            2.6,
+            51.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 7,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            35.4
+          ]
+        }
+      }
+    },
+    "rule_wrong_cases": [
+      "inv-brute-py",
+      "inv-sort-in-loop",
+      "rsq-blocks",
+      "sub-binsearch",
+      "subset-dp-py",
+      "primes-trial",
+      "stairs-matrix"
+    ],
+    "vs_verdict_rule": {
+      "only_model_right": 7,
+      "only_baseline_right": 0,
+      "p_value": 0.0156
+    },
+    "outcomes": {
+      "ok": 27
+    },
+    "hints_with_leak_flags": {
+      "count": 5,
+      "of": 17,
+      "pct": 29.4,
+      "ci95": [
+        13.3,
+        53.1
+      ]
+    },
+    "wrong_answers": [],
+    "latency": {
+      "n": 27,
+      "p50_ms": 5954,
+      "p95_ms": 10366,
+      "max_ms": 14329
+    }
+  },
+  "analyze_runs": {
+    "runs": 3,
+    "incomplete_runs": [],
+    "cases_per_run": 27,
+    "accuracy_pct_per_run": [
+      100.0,
+      100.0,
+      100.0
+    ],
+    "mean_pct": 100.0,
+    "cases_changing_between_runs": []
+  },
+  "generate": {
+    "requests": 3,
+    "schema_valid_problem": {
+      "count": 0,
+      "of": 3,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        56.2
+      ]
+    },
+    "refused_main_requests": 0,
+    "outcomes": {
+      "UPSTREAM_TIMEOUT": 3
+    },
+    "programs_checked": 0,
+    "check_errors": [],
+    "checks": {
+      "limits_honoured": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "generator_runs": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "generator_deterministic": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "reference_compiles": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "samples_match": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "reference_runs_all_tiers": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "reference_within_memory": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      }
+    },
+    "flags_true": {
+      "generator_scales": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "reference_output_varies": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      }
+    },
+    "all_checks_pass_of_requests": null,
+    "duplicates": [],
+    "probes": {},
+    "latency": {
+      "n": 0
+    }
+  }
+}

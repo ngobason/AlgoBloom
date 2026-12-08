@@ -1,0 +1,37 @@
+{
+  "problem_title": "Range Sum Queries (Q = N queries)",
+  "target_complexity": "O(N + Q)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<long long> a(n);\n    for (auto& x : a) cin >> x;\n    int b = max(1, (int)sqrt(n));\n    vector<long long> blk((n + b - 1) / b, 0);\n    for (int i = 0; i < n; ++i) blk[i / b] += a[i];\n    int q; cin >> q;\n    while (q--) {\n        int l, r; cin >> l >> r; --l; --r;\n        long long s = 0;\n        while (l <= r && l % b != 0) s += a[l++];\n        while (l + b - 1 <= r) { s += blk[l / b]; l += b; }\n        while (l <= r) s += a[l++];\n        cout << s << \"\\n\";\n    }\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 3,
+      "memory_kb": 3020
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 41,
+      "memory_kb": 3476
+    }
+  ]
+}

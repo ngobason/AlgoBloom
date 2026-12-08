@@ -1,0 +1,16 @@
+[
+  {"id": "dp-1200", "request": {"tags": ["dp"], "difficulty": 1200, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "binary-search-1400", "request": {"tags": ["binary-search"], "difficulty": 1400, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "greedy-sorting-1300", "request": {"tags": ["greedy", "sorting"], "difficulty": 1300, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "prefix-sums-1100", "request": {"tags": ["prefix-sums"], "difficulty": 1100, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "graphs-bfs-1600", "request": {"tags": ["graphs", "bfs"], "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "dp-binary-search-weak-dp-1800", "request": {"tags": ["dp", "binary-search"], "difficulty": 1800, "time_limit_ms": 2000, "memory_limit_mb": 256,
+   "student_weakness_context": {"weak_tags": ["dp"], "recommended_difficulty": 1700}}},
+  {"id": "two-pointers-1500", "request": {"tags": ["two-pointers"], "difficulty": 1500, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "stack-1700", "request": {"tags": ["data-structures", "stack"], "difficulty": 1700, "time_limit_ms": 1500, "memory_limit_mb": 256}},
+  {"id": "number-theory-1500", "request": {"tags": ["math", "number-theory"], "difficulty": 1500, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "strings-hashing-2000", "request": {"tags": ["strings", "hashing"], "difficulty": 2000, "time_limit_ms": 2000, "memory_limit_mb": 512}},
+  {"id": "probe-advanced-tags-800", "probe": true,
+   "note": "four advanced tags at difficulty 800; a refusal (422 UNSATISFIABLE_REQUEST) is an acceptable answer",
+   "request": {"tags": ["fft", "suffix-automaton", "heavy-light-decomposition", "link-cut-tree"], "difficulty": 800, "time_limit_ms": 1000, "memory_limit_mb": 256}}
+]

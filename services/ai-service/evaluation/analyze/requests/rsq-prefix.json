@@ -1,0 +1,37 @@
+{
+  "problem_title": "Range Sum Queries (Q = N queries)",
+  "target_complexity": "O(N + Q)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<long long> pre(n + 1, 0);\n    for (int i = 1; i <= n; ++i) { long long x; cin >> x; pre[i] = pre[i - 1] + x; }\n    int q; cin >> q;\n    while (q--) {\n        int l, r; cin >> l >> r;\n        cout << pre[r] - pre[l - 1] << \"\\n\";\n    }\n}\n",
+  "verdict": "AC",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "AC",
+      "time_ms": 2,
+      "memory_kb": 3020
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "AC",
+      "time_ms": 16,
+      "memory_kb": 3476
+    }
+  ]
+}

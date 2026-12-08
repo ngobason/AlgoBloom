@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AlgoBloom AI Pedagogical Service (internal)
-  version: 0.1.0-w12
+  version: 0.2.0-w14
   summary: Internal contract between Core Gateway and the AI Service.
   description: |
     Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
@@ -133,6 +133,8 @@ paths:
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/GenerateUnprocessable'
         '500':
@@ -201,16 +203,17 @@ paths:
                   dominated by startup and I/O; at N=10,000 the run hit the 2000ms limit, so runtime grew
                   at least ~40x from N=1,000, consistent with O(N^2).
                 socratic_hint: >
-                  For every i, your inner loop re-scans all earlier positions. Among increasing
-                  subsequences of the same length, is one well-chosen value per length enough to decide
-                  what can be extended later?
+                  For every i, your inner loop re-scans all earlier positions, although most of what it
+                  finds was already known after the previous step. Which part of that work actually
+                  changes when one more element arrives?
                 guiding_questions:
                   - What work does the inner loop over j repeat that earlier iterations already did?
-                  - Among increasing subsequences of equal length, which one is the most useful to keep?
-                  - If you kept one value per length, in what order would those values appear?
+                  - Over the whole run, how many times is each earlier element compared, and does each comparison tell you something new?
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':
@@ -269,6 +272,7 @@ components:
       enum:
         - UNAUTHORIZED
         - VALIDATION_ERROR
+        - PAYLOAD_TOO_LARGE
         - UNSATISFIABLE_REQUEST
         - UPSTREAM_RATE_LIMITED
         - UPSTREAM_UNAVAILABLE
@@ -334,6 +338,21 @@ components:
                   reason: must contain at least 1 item
               request_id: req-9a8b7c6d-2002
               retryable: false
+    PayloadTooLarge:
+      description: Raw body exceeds `MAX_BODY_BYTES` (default 524288); rejected before JSON parsing
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AIErrorResponse'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body is too large.
+              details:
+                - field: body
+                  reason: must be at most 524288 bytes
+              request_id: req-9a8b7c6d-2010
+              retryable: false
     GenerateUnprocessable:
       description: |
         `VALIDATION_ERROR` when the body does not match the schema; `UNSATISFIABLE_REQUEST` when the
@@ -359,14 +378,18 @@ components:
               value:
                 error:
                   code: UNSATISFIABLE_REQUEST
-                  message: Tags flows, geometry, strings and dp cannot be combined at difficulty 800.
+                  message: The requested combination cannot be honoured without changing it.
                   details:
                     - field: tags
-                      reason: combination exceeds the requested difficulty
+                      reason: Flows, geometry, strings and dp together cannot fit a difficulty-800 problem.
                   request_id: req-9a8b7c6d-2004
                   retryable: false
     InvalidModelOutput:
-      description: Model output was not valid JSON, failed the response schema, or broke a business rule
+      description: |
+        Model output was not valid JSON, failed the response schema, or broke a business rule; or the
+        provider blocked the prompt, stopped early (MAX_TOKENS, SAFETY, ...) or returned an empty answer
+        (detail field `model_output`, e.g. `prompt blocked by provider (SAFETY)`); or, for analyze, the
+        hint or a guiding question contains code or names a solution technique.
       content:
         application/json:
           schema:
@@ -381,7 +404,7 @@ components:
               request_id: req-9a8b7c6d-2005
               retryable: true
     UpstreamUnavailable:
-      description: Provider kept returning 429/503 until `MAX_RETRIES` was exhausted
+      description: Provider kept returning 429 or transient 5xx (or connection errors) until `MAX_RETRIES` or the deadline was exhausted
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'

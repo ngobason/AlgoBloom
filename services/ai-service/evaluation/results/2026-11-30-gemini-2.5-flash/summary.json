@@ -1,0 +1,176 @@
+{
+  "conditions": {
+    "model_version": "gemini-2.5-flash",
+    "thinking_level": "provider default",
+    "temperature": "provider default",
+    "max_output_tokens": null,
+    "started_utc": "2026-11-30T16:45:29+00:00",
+    "commit": "c49dcf0",
+    "max_retries": 3,
+    "delay_between_calls_s": 6.0,
+    "analyze_repeats": 1,
+    "program_checks": "docker",
+    "analyze_timings": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da)",
+    "python": "3.12.14",
+    "finished_utc": "2026-11-30T16:45:39+00:00"
+  },
+  "analyze": {
+    "cases": 1,
+    "answered": 1,
+    "by_group": {
+      "all cases": {
+        "model": {
+          "count": 1,
+          "of": 1,
+          "pct": 100.0,
+          "ci95": [
+            20.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        }
+      },
+      "verdict AC": {
+        "model": {
+          "count": 1,
+          "of": 1,
+          "pct": 100.0,
+          "ci95": [
+            20.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        }
+      },
+      "slower than target": {
+        "model": {
+          "count": 1,
+          "of": 1,
+          "pct": 100.0,
+          "ci95": [
+            20.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        }
+      },
+      "verdict rule wrong": {
+        "model": {
+          "count": 1,
+          "of": 1,
+          "pct": 100.0,
+          "ci95": [
+            20.7,
+            100.0
+          ]
+        },
+        "always O(N^2)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        },
+        "verdict rule (no code)": {
+          "count": 0,
+          "of": 1,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            79.3
+          ]
+        }
+      }
+    },
+    "rule_wrong_cases": [
+      "rsq-blocks"
+    ],
+    "vs_verdict_rule": {
+      "only_model_right": 1,
+      "only_baseline_right": 0,
+      "p_value": 1.0
+    },
+    "outcomes": {
+      "ok": 1
+    },
+    "hints_with_leak_flags": {
+      "count": 0,
+      "of": 1,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        79.3
+      ]
+    },
+    "wrong_answers": [],
+    "latency": {
+      "n": 1,
+      "p50_ms": 10126,
+      "p95_ms": 10126,
+      "max_ms": 10126
+    }
+  },
+  "analyze_runs": {
+    "runs": 1,
+    "incomplete_runs": [],
+    "cases_per_run": 1,
+    "accuracy_pct_per_run": [
+      100.0
+    ],
+    "mean_pct": 100.0,
+    "cases_changing_between_runs": []
+  }
+}

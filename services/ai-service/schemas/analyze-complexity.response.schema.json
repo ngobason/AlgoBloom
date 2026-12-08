@@ -11,15 +11,15 @@
     "model_version"
   ],
   "properties": {
-    "detected_complexity": { "type": "string" },
+    "detected_complexity": { "type": "string", "maxLength": 64 },
     "target_complexity": { "type": "string" },
-    "bottleneck_summary": { "type": "string", "minLength": 10 },
-    "socratic_hint": { "type": "string", "minLength": 10 },
+    "bottleneck_summary": { "type": "string", "minLength": 10, "maxLength": 800 },
+    "socratic_hint": { "type": "string", "minLength": 10, "maxLength": 600 },
     "guiding_questions": {
       "type": "array",
       "minItems": 1,
       "maxItems": 4,
-      "items": { "type": "string" }
+      "items": { "type": "string", "minLength": 5, "maxLength": 300 }
     },
     "model_version": { "type": "string" }
   }

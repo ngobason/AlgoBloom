@@ -74,7 +74,7 @@ def test_max_retries_counts_retries_after_first_call(policy, fake_clock):
     assert exc.value.status_code == 503 and exc.value.retryable
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 500])
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
 def test_non_retryable_status_fails_fast(policy, fake_clock, status):
     llm = ScriptedLLM(ProviderError(status, "nope"))
     with pytest.raises(AIServiceError) as exc:
@@ -133,3 +133,26 @@ def test_endpoint_503_unavailable(make_client, policy):
     assert r.status_code == 503
     assert r.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
     assert "Retry-After" in r.headers
+
+
+@pytest.mark.parametrize("status", [500, 502, 504])
+def test_transient_5xx_is_retried(policy, fake_clock, status):
+    llm = ScriptedLLM(ProviderError(status, "transient"))
+    run(call_with_retry(lambda: llm.complete_json(REQ), policy, fake_clock() + 60))
+    assert llm.calls == 2
+
+
+def test_forced_non_retryable_fails_fast(policy, fake_clock):
+    llm = ScriptedLLM(ProviderError(None, "bad config", retryable=False))
+    with pytest.raises(AIServiceError) as exc:
+        run(call_with_retry(lambda: llm.complete_json(REQ), policy, fake_clock() + 60))
+    assert llm.calls == 1 and exc.value.code is AIErrorCode.INTERNAL_ERROR
+
+
+def test_provider_rejection_is_logged_without_secrets(policy, fake_clock, caplog):
+    import logging
+    caplog.set_level(logging.WARNING)
+    llm = ScriptedLLM(ProviderError(403, "PERMISSION_DENIED: key revoked"))
+    with pytest.raises(AIServiceError):
+        run(call_with_retry(lambda: llm.complete_json(REQ), policy, fake_clock() + 60))
+    assert "status=403" in caplog.text and "PERMISSION_DENIED" in caplog.text

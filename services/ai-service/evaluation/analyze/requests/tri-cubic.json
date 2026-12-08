@@ -1,0 +1,37 @@
+{
+  "problem_title": "Count Increasing Triplets",
+  "target_complexity": "O(N log N)",
+  "language": "cpp17",
+  "source_code": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    ios::sync_with_stdio(false); cin.tie(nullptr);\n    int n; cin >> n;\n    vector<int> a(n);\n    for (auto& x : a) cin >> x;\n    long long cnt = 0;\n    for (int i = 0; i < n; ++i)\n        for (int j = i + 1; j < n; ++j)\n            if (a[i] < a[j])\n                for (int k = j + 1; k < n; ++k)\n                    if (a[j] < a[k]) cnt++;\n    cout << cnt << \"\\n\";\n}\n",
+  "verdict": "TLE",
+  "subtask_timings": [
+    {
+      "tier": 1,
+      "max_n": 100,
+      "status": "AC",
+      "time_ms": 1,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 2,
+      "max_n": 1000,
+      "status": "AC",
+      "time_ms": 33,
+      "memory_kb": 2892
+    },
+    {
+      "tier": 3,
+      "max_n": 10000,
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 2836
+    },
+    {
+      "tier": 4,
+      "max_n": 100000,
+      "status": "TLE",
+      "time_ms": 1001,
+      "memory_kb": 3092
+    }
+  ]
+}
