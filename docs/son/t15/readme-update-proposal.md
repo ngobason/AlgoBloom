@@ -1,7 +1,7 @@
 # Đề xuất cập nhật README — AlgoBloom W15
 
-**Người đề xuất:** Sơn — Client SPA & Presentation / Issue #60  
-**Ngày:** 13/12/2026  
+**Người đề xuất:** Sơn — Client SPA & Presentation / Issue #60
+**Ngày:** 13/12/2026
 **Trạng thái:** đề xuất độc lập, chưa áp dụng vào tài liệu chung.
 
 ## 1. Phạm vi

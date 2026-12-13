@@ -1,6 +1,6 @@
 # AlgoBloom — Frontend Quickstart & Public API Consumer Guide
 
-**Tuần 15 / Issue #60 — Sơn (Client SPA & Presentation)**  
+**Tuần 15 / Issue #60 — Sơn (Client SPA & Presentation)**
 **Trạng thái:** tài liệu đề xuất, ngày 13/12/2026.
 
 Hướng dẫn này bổ sung phần Client SPA và Public API cho [README chung](../../../README.md) và [Frontend README](../../../frontend/README.md). Không thay thế hợp đồng [OpenAPI](../../../contracts/openapi.yaml) hoặc [AI Quickstart của Long](../../long/t15/05-api-product-va-quickstart.md).
