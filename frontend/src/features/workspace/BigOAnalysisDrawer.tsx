@@ -1,7 +1,29 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { WorkspaceSubmitStore } from './workspace-submit-store.ts'
 import type { BigOAnalysisState } from './big-o-analysis.ts'
 import { bigOBlockMessages } from './big-o-analysis.ts'
+import type { BigOAnalysisResponse } from './types.ts'
+
+function GuidingQuestions({ result }: { result: BigOAnalysisResponse }) {
+  const [disclosure, setDisclosure] = useState({ result, count: 1 })
+  // Each successful analysis owns a new result object; ordinary store updates
+  // retain it. Closing/loading unmounts this local presentation state.
+  if (disclosure.result !== result) setDisclosure({ result, count: 1 })
+  const questions = result.guiding_questions.slice(0, 4)
+  const count = Math.min(disclosure.result === result ? disclosure.count : 1, questions.length)
+  const progressId = useId()
+  return <section className="big-o-hints">
+    <h3>Câu hỏi định hướng</h3>
+    {questions.length > 0 && <ol>{questions.slice(0, count).map((question, index) => <li key={index}>{question}</li>)}</ol>}
+    <div className="big-o-hint-controls">
+      <p id={progressId} role="status">{count}/{questions.length} gợi ý</p>
+      {questions.length === 0 && <p>Chưa có câu hỏi định hướng.</p>}
+      {questions.length > 1 && <button type="button" className="secondary-button" aria-describedby={progressId}
+        disabled={count === questions.length}
+        onClick={() => setDisclosure((current) => ({ ...current, count: Math.min(current.count + 1, questions.length) }))}>Gợi ý tiếp</button>}
+    </div>
+  </section>
+}
 
 function errorText(state: Extract<BigOAnalysisState, { phase: 'error' }>) {
   if (state.reason === 'invalid-response') return 'Không thể hiển thị phân tích vì dữ liệu phản hồi không hợp lệ.'
@@ -36,7 +58,7 @@ export default function BigOAnalysisDrawer({ store }: { store: WorkspaceSubmitSt
       <dl><dt>Độ phức tạp phát hiện</dt><dd>{state.data.detected_complexity}</dd><dt>Độ phức tạp mục tiêu</dt><dd>{state.data.target_complexity}</dd></dl>
       <h3>Điểm nghẽn</h3><p>{state.data.bottleneck_summary}</p>
       <h3>Gợi ý gợi mở</h3><p>{state.data.socratic_hint}</p>
-      <h3>Câu hỏi định hướng</h3><ol>{state.data.guiding_questions.map((question, index) => <li key={index}>{question}</li>)}</ol>
+      <GuidingQuestions result={state.data} />
     </>}
     {state?.phase === 'error' && <>
       <p role="alert">{errorText(state)}</p>

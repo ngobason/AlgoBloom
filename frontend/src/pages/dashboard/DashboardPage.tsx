@@ -16,7 +16,10 @@ export default function DashboardPage({ session, onLogout }: { session: Session;
         <h2 id="upcoming-title">{teacher ? 'Tag-Combiner Studio' : 'Code Workspace'}</h2>
         <p>{teacher ? 'Chọn kỹ năng, cấu hình đề và tham khảo điểm yếu học sinh.' : 'Mở đề bài để xem nội dung, ví dụ và các tầng giới hạn.'}</p>
         {teacher && <a className="primary-button" href="#/teacher/studio">Mở Studio</a>}
-        {!teacher && <OpenProblemForm />}
+        {!teacher && <>
+          <a className="primary-button" href="#/student/problems">Danh sách đề bài</a>
+          <OpenProblemForm />
+        </>}
       </section>
     </main>
   )

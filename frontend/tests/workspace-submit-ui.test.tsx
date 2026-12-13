@@ -81,6 +81,7 @@ async function setup(context: TestContext, options: {
 } = {}) {
   const posts: RequestInit[] = []
   const analyses: RequestInit[] = []
+  const requests: string[] = []
   const gets: { url: string; etag: string | null }[] = []
   const checks: SyntaxGateInput[] = []
   const formats: FormatInput[] = []
@@ -89,6 +90,7 @@ async function setup(context: TestContext, options: {
   const store = createSessionStore('http://localhost:4010')
   if (options.session !== null) store.setSession(options.session ?? session)
   const auth = createAuthSession({ store, baseUrl: 'http://localhost:4010', fetch: async (url, init) => {
+    requests.push(`${init?.method ?? 'GET'} ${String(url)}`)
     if (String(url).endsWith('/analyze')) {
       analyses.push(init!)
       return options.analyze ? options.analyze(url, init) : Response.json({})
@@ -127,7 +129,7 @@ async function setup(context: TestContext, options: {
   context.after(() => view.unmount())
   if (options.session !== null) await screen.findByRole('heading', { name: `Problem ${id}` })
   await screen.findByRole('textbox', { name: 'Mã nguồn' })
-  return { posts, analyses, gets, checks, formats, auth, view, creations: () => creations, disposals: () => disposals,
+  return { posts, analyses, requests, gets, checks, formats, auth, view, creations: () => creations, disposals: () => disposals,
     changeProblem: (problemId: string) => view.rerender(root(problemId)) }
 }
 function write(source = 'int main(){return 0;}') { fireEvent.change(screen.getByRole('textbox', { name: 'Mã nguồn' }), { target: { value: source } }) }
@@ -709,7 +711,14 @@ for (const cached of [false, true]) {
     assert.ok(screen.getByText('O(N^2)'))
     assert.ok(screen.getByText('O(N log N)'))
     assert.ok(screen.getByText('Consider sorted tails.'))
+    assert.deepEqual(Array.from(dialog.querySelectorAll('ol li'), item => item.textContent), ['First question?'])
+    assert.ok(screen.getByText('1/2 gợi ý'))
+    const requests = [...state.requests]
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý tiếp' }))
     assert.deepEqual(Array.from(dialog.querySelectorAll('ol li'), item => item.textContent), ['First question?', 'Second question?'])
+    assert.ok(screen.getByText('2/2 gợi ý'))
+    assert.equal(screen.getByRole<HTMLButtonElement>('button', { name: 'Gợi ý tiếp' }).disabled, true)
+    assert.deepEqual(state.requests, requests)
     assert.equal(dialog.querySelector('img,script'), null)
     assert.equal(screen.queryByText('Cached') !== null, cached)
     fireEvent.click(screen.getByRole('button', { name: 'Đóng phân tích' }))
@@ -749,5 +758,110 @@ for (const action of ['close', 'problem', 'logout', 'submission']) {
     await act(async () => work.resolve(Response.json(analysisFixture)))
     assert.equal(screen.queryByRole('dialog'), null)
     assert.equal(screen.queryByText('Consider sorted tails.'), null)
+    assert.equal(screen.queryByText('First question?'), null)
+    assert.equal(screen.queryByText('Second question?'), null)
+  })
+}
+
+for (const total of [0, 1, 2, 4, 6]) {
+  test(`progressive questions preserve content/order and send zero HTTP requests, available=${total}`, async (context) => {
+    const questions = ['  Vì sao <script> này?\nGiữ nguyên dấu.  ', 'Câu hỏi thứ hai?', 'Câu hỏi thứ ba?', 'Câu hỏi thứ tư?', 'Không hiển thị 5', 'Không hiển thị 6'].slice(0, total)
+    const state = await setup(context, { strict: true,
+      analyze: async () => Response.json({ ...analysisFixture, guiding_questions: questions }),
+      readResult: async (url) => Response.json(String(url).includes('/jobs/') ? judgeJob() : judged()) })
+    write(); submit()
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích Big-O' }))
+    await screen.findByText(analysisFixture.socratic_hint)
+    const requests = [...state.requests]
+    const available = Math.min(total, 4)
+    const visible = () => Array.from(screen.getByRole('dialog').querySelectorAll('ol li'), (item) => item.textContent)
+    assert.deepEqual(visible(), questions.slice(0, Math.min(1, available)))
+    assert.ok(screen.getByText(`${Math.min(1, available)}/${available} gợi ý`))
+    if (available === 0) assert.ok(screen.getByText('Chưa có câu hỏi định hướng.'))
+    if (available <= 1) assert.equal(screen.queryByRole('button', { name: 'Gợi ý tiếp' }), null)
+    for (let count = 2; count <= available; count++) {
+      const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Gợi ý tiếp' })
+      assert.equal(button.disabled, false)
+      button.focus()
+      fireEvent.click(button)
+      assert.equal(document.activeElement, button)
+      assert.deepEqual(visible(), questions.slice(0, count))
+      assert.ok(screen.getByText(`${count}/${available} gợi ý`))
+      assert.equal(button.disabled, count === available)
+    }
+    if (available > 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Gợi ý tiếp' }))
+      assert.deepEqual(visible(), questions.slice(0, available))
+    }
+    assert.equal(screen.getByRole('dialog').querySelector('script'), null)
+    assert.deepEqual(state.requests, requests)
+  })
+}
+
+test('ordinary rerenders, store notifications and same-session token rotation preserve revealed questions', async (context) => {
+  const state = await setup(context, { analyze: async () => Response.json(analysisFixture),
+    readResult: async (url) => Response.json(String(url).includes('/jobs/') ? judgeJob() : judged()) })
+  write(); submit()
+  fireEvent.click(await screen.findByRole('button', { name: 'Phân tích Big-O' }))
+  await screen.findByText('First question?')
+  fireEvent.click(screen.getByRole('button', { name: 'Gợi ý tiếp' }))
+  const requests = [...state.requests]
+  state.changeProblem(id)
+  write('int changed;')
+  act(() => state.auth.store.updateTokens({ ...session, access_token: 'rotated-hint-token' }, state.auth.store.getSession()!))
+  assert.ok(screen.getByText('2/2 gợi ý'))
+  assert.ok(screen.getByText('Second question?'))
+  assert.deepEqual(state.requests, requests)
+})
+
+test('late cancelled response cannot replace a reopened drawer or its disclosure progress', async (context) => {
+  const old = deferred<Response>()
+  let calls = 0
+  const state = await setup(context, { analyze: async () => ++calls === 1 ? old.promise
+    : Response.json({ ...analysisFixture, guiding_questions: ['New first?', 'New second?'] }),
+    readResult: async (url) => Response.json(String(url).includes('/jobs/') ? judgeJob() : judged()) })
+  write(); submit()
+  const trigger = await screen.findByRole('button', { name: 'Phân tích Big-O' })
+  fireEvent.click(trigger)
+  await screen.findByText('Đang phân tích bài nộp…')
+  fireEvent.click(screen.getByRole('button', { name: 'Đóng phân tích' }))
+  assert.equal(state.analyses[0].signal?.aborted, true)
+  fireEvent.click(trigger)
+  await screen.findByText('New first?')
+  fireEvent.click(screen.getByRole('button', { name: 'Gợi ý tiếp' }))
+  await act(async () => old.resolve(Response.json(analysisFixture)))
+  assert.deepEqual(Array.from(screen.getByRole('dialog').querySelectorAll('ol li'), (item) => item.textContent), ['New first?', 'New second?'])
+  assert.ok(screen.getByText('2/2 gợi ý'))
+  assert.equal(screen.queryByText('First question?'), null)
+  assert.equal(state.analyses.length, 2)
+})
+
+for (const action of ['analysis', 'close', 'submission', 'problem'] as const) {
+  test(`revealed questions reset after ${action}`, async (context) => {
+    let calls = 0
+    const state = await setup(context, { analyze: async () => Response.json({ ...analysisFixture,
+      guiding_questions: [++calls === 1 ? 'Original first?' : 'Replacement first?', 'Second question?'] }),
+      readResult: async (url) => Response.json(String(url).includes('/jobs/') ? judgeJob() : judged()) })
+    write(); submit()
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích Big-O' }))
+    await screen.findByText('Original first?')
+    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý tiếp' }))
+    assert.ok(screen.getByText('2/2 gợi ý'))
+    if (action === 'close') fireEvent.click(screen.getByRole('button', { name: 'Đóng phân tích' }))
+    if (action === 'submission') { write('int replacement;'); submit() }
+    if (action === 'problem') {
+      state.changeProblem(nextId)
+      assert.equal(screen.queryByRole('dialog'), null)
+      assert.equal(screen.queryByText('Second question?'), null)
+      state.changeProblem(id)
+      await screen.findByRole('textbox', { name: 'Mã nguồn' })
+      write(); submit()
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích Big-O' }))
+    await screen.findByText('Replacement first?')
+    assert.ok(screen.getByText('1/2 gợi ý'))
+    assert.equal(screen.queryByText('Original first?'), null)
+    assert.equal(screen.queryByText('Second question?'), null)
+    assert.equal(state.analyses.length, 2)
   })
 }

@@ -106,7 +106,11 @@ export async function runBigOAcceptance({ send, evaluate, http, root, nextId, or
     await until(`(${drawer}).textContent.includes('Gợi ý gợi mở')`, 'success')
     const contents = await evaluate(`({text:(${drawer}).textContent,questions:Array.from((${drawer}).querySelectorAll('ol li'),e=>e.textContent),cached:!!(${drawer}).querySelector('.cached-label')})`)
     for (const field of ['detected_complexity','target_complexity','bottleneck_summary','socratic_hint']) assert.ok(contents.text.includes(http.data[field]))
-    assert.deepEqual(contents.questions, http.data.guiding_questions)
+    assert.deepEqual(contents.questions, http.data.guiding_questions.slice(0, 1))
+    const analyzePosts = http.analyses.length
+    await evaluate(`Array.from((${drawer}).querySelectorAll('button')).find(e=>e.textContent==='Gợi ý tiếp').click()`)
+    assert.deepEqual(await evaluate(`Array.from((${drawer}).querySelectorAll('ol li'),e=>e.textContent)`), http.data.guiding_questions)
+    assert.equal(http.analyses.length, analyzePosts)
     assert.equal(contents.cached, cached)
     assert.equal(await evaluate(`document.activeElement === (${drawer}).querySelector('button')`), true)
     if (cached) {

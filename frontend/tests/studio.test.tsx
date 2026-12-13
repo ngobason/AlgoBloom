@@ -17,7 +17,7 @@ import { createApiClient } from '../src/lib/api/client.ts'
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 for (const [name, value] of Object.entries({
   window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
-  HTMLElement: dom.window.HTMLElement, HashChangeEvent: dom.window.HashChangeEvent, IS_REACT_ACT_ENVIRONMENT: true,
+  HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, HashChangeEvent: dom.window.HashChangeEvent, IS_REACT_ACT_ENVIRONMENT: true,
 })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
 const { render, screen, fireEvent, waitFor, within, cleanup } = await import('@testing-library/react')
 beforeEach(() => { dom.window.history.replaceState(null, '', '/#/teacher/studio'); dom.window.sessionStorage.clear() })
@@ -50,7 +50,11 @@ function gate<T>() {
   const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
-async function loaded() { return screen.findByRole('checkbox', { name: /Dynamic Programming/ }) }
+async function loaded() {
+  const trigger = await screen.findByRole('button', { name: /Nhãn thuật toán/ })
+  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
+  return screen.findByRole('checkbox', { name: /Dynamic Programming/ })
+}
 function configure() {
   fireEvent.click(screen.getByRole('checkbox', { name: /Dynamic Programming/ }))
   fireEvent.change(screen.getByLabelText(/Độ khó/), { target: { value: '1600' } })
@@ -177,10 +181,14 @@ test('Tags loading is visible; selection is capped at four and can be deselected
   assert.ok(screen.getByText('Đang tải danh mục tag…'))
   assert.equal((screen.getByRole('button', { name: 'Kiểm tra cấu hình' }) as HTMLButtonElement).disabled, true)
   await act(async () => response.resolve(Response.json(catalog)))
+  await loaded()
   const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
   boxes.slice(0, 4).forEach((box) => fireEvent.click(box))
   assert.equal(boxes[4].disabled, true)
   assert.equal(boxes[0].disabled, false)
+  boxes[4].click()
+  assert.equal(boxes.filter((box) => box.checked).length, 4)
+  assert.equal(boxes[4].checked, false)
   fireEvent.click(boxes[0])
   assert.equal(boxes[4].disabled, false)
 })
@@ -192,6 +200,64 @@ test('Tags error can retry and an empty catalog disables preparation', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại danh mục' }))
   await screen.findByText('Danh mục tag đang trống.')
   assert.equal((screen.getByRole('button', { name: 'Kiểm tra cấu hình' }) as HTMLButtonElement).disabled, true)
+  assert.equal(calls, 2)
+})
+
+test('Studio searchable API tags retain chips and selections without automatic Generate', async () => {
+  const paths: string[] = []
+  render(<App auth={setup(async (url, init) => {
+    paths.push(new URL(String(url)).pathname)
+    assert.equal(init?.method, 'GET')
+    return Response.json(catalog)
+  })} />)
+  await loaded()
+  const search = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } })
+  search('DYNAMIC')
+  assert.equal(screen.getAllByRole('checkbox').length, 1)
+  fireEvent.click(screen.getByRole('checkbox'))
+  search('BINARY-SEARCH')
+  fireEvent.click(screen.getByRole('checkbox'))
+  assert.ok(screen.getByRole('button', { name: 'Bỏ nhãn Dynamic Programming' }))
+  search('dp')
+  assert.equal((screen.getByRole('checkbox') as HTMLInputElement).checked, true)
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('checkbox'))
+  assert.ok(screen.getByText('Chọn 1–4 tag') && screen.getByRole('button', { name: 'Nhãn thuật toán · Đã chọn 2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ nhãn Dynamic Programming' }))
+  assert.equal((screen.getByRole('checkbox') as HTMLInputElement).checked, false)
+  assert.ok(screen.getByText('Chọn 1–4 tag') && screen.getByRole('button', { name: 'Nhãn thuật toán · Đã chọn 1' }))
+  search('unmatched')
+  assert.ok(screen.getByText('Không tìm thấy nhãn phù hợp.'))
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+  assert.equal(document.activeElement, screen.getByRole('button', { name: /Nhãn thuật toán/ }))
+  await loaded()
+  assert.equal((screen.getByRole('searchbox') as HTMLInputElement).value, '')
+  assert.equal((screen.getByRole('checkbox', { name: /binary-search/ }) as HTMLInputElement).checked, true)
+  assert.deepEqual(paths, ['/api/v1/tags'])
+})
+
+test('Studio duplicate API options do not create duplicate selections and zero tags remain invalid', async () => {
+  render(<App auth={setup(async () => Response.json({ data: [...catalog.data, catalog.data[0]], total: 6 }))} />)
+  await loaded()
+  assert.equal(screen.getAllByRole('checkbox', { name: /Dynamic Programming/ }).length, 1)
+  configure()
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra cấu hình' }))
+  assert.ok(screen.getByText('Cấu hình hợp lệ. Chưa gửi yêu cầu tạo đề.'))
+  assert.equal(screen.getAllByRole('button', { name: 'Bỏ nhãn Dynamic Programming' }).length, 1)
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ nhãn Dynamic Programming' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra cấu hình' }))
+  assert.ok(screen.getByText('Chọn từ 1 đến 4 tag khác nhau.'))
+  assert.equal((screen.getByRole('button', { name: 'Generate Problem' }) as HTMLButtonElement).disabled, true)
+})
+
+test('Studio empty API catalog can retry to real options', async () => {
+  let calls = 0
+  render(<App auth={setup(async () => Response.json(++calls === 1 ? { data: [], total: 0 } : catalog))} />)
+  await screen.findByText('Danh mục tag đang trống.')
+  assert.equal((screen.getByRole('button', { name: 'Generate Problem' }) as HTMLButtonElement).disabled, true)
+  fireEvent.click(screen.getByRole('button', { name: 'Tải lại danh mục' }))
+  await loaded()
+  assert.equal(screen.getAllByRole('checkbox').length, catalog.data.length)
   assert.equal(calls, 2)
 })
 

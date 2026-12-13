@@ -1,7 +1,7 @@
 import type { UserRole } from '../features/auth/types.ts'
 import { isUuid } from '../features/workspace/validation.ts'
 
-type Page = 'start' | 'login' | 'register' | 'dashboard' | 'studio' | 'not-found' | 'invalid-problem'
+type Page = 'start' | 'login' | 'register' | 'dashboard' | 'studio' | 'catalog' | 'not-found' | 'invalid-problem'
 type Route = ({ page: Page } | { page: 'workspace'; problemId: string }) & { redirect?: string }
 export function resolveRoute(path: string, role: UserRole | null): Route {
   const protectedPath = path === '/teacher' || path.startsWith('/teacher/') || path === '/student' || path.startsWith('/student/')
@@ -14,6 +14,7 @@ export function resolveRoute(path: string, role: UserRole | null): Route {
   const home = role === 'TEACHER' ? '/teacher' : '/student'
   if (path === home) return { page: 'dashboard' }
   if (role === 'TEACHER' && path === '/teacher/studio') return { page: 'studio' }
+  if (role === 'STUDENT' && path === '/student/problems') return { page: 'catalog' }
   if (role === 'STUDENT' && (path === '/student/workspace' || path.startsWith('/student/workspace/'))) {
     const problemId = path.slice('/student/workspace/'.length)
     return isUuid(problemId) ? { page: 'workspace', problemId } : { page: 'invalid-problem' }

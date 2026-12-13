@@ -8,6 +8,7 @@ import DashboardPage from '../pages/dashboard/DashboardPage.tsx'
 import StartPage from '../pages/start/StartPage.tsx'
 import StudioPage from '../features/studio/StudioPage.tsx'
 import WorkspacePage from '../features/workspace/WorkspacePage.tsx'
+import CatalogPage from '../features/catalog/CatalogPage.tsx'
 import AccountHeader from './AccountHeader.tsx'
 import type { EditorLoader } from '../features/workspace/CodeEditor.tsx'
 import { resolveRoute } from './routes.ts'
@@ -30,6 +31,7 @@ export default function App({ auth, editorLoader }: { auth: AuthService; editorL
     navigate('/login', true)
     void revocation.then((status) => setLogoutNotice((current) => current === notice ? { ...notice, status } : current))
   }
+  if (session && route.page === 'catalog') return <CatalogPage auth={auth} onLogout={logout} />
   if (session && route.page === 'workspace') return <WorkspacePage key={`${session.user.id}:${auth.store.getGeneration()}`} auth={auth} problemId={route.problemId} onLogout={logout} editorLoader={editorLoader} />
   if (session && route.page === 'invalid-problem') return <main className="dashboard"><AccountHeader role={session.user.role} workspace onLogout={logout} /><h1>Mã đề bài không hợp lệ</h1><p>Vui lòng mở đề bằng mã UUID hợp lệ.</p><a href="#/student">Về tổng quan học sinh</a></main>
   if (session && route.page === 'studio') return <StudioPage key={session.user.id} auth={auth} onLogout={logout} />

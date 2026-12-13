@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AccountHeader from '../../app/AccountHeader.tsx'
+import TagMultiSelect from '../../components/TagMultiSelect.tsx'
 import type { AuthService } from '../auth/use-session.ts'
 import ProblemPanel from '../workspace/ProblemPanel.tsx'
 import { useProblem } from '../workspace/use-problem.ts'
@@ -87,17 +88,12 @@ export default function StudioPage({ auth, onLogout }: { auth: AuthService; onLo
         <form onSubmit={prepare} noValidate>
           <fieldset id="studio-tags" tabIndex={-1} aria-describedby={errors.tags ? 'studio-error-tags' : 'tags-help'}>
             <legend>Tag thuật toán (tags) *</legend>
-            <p id="tags-help" className="field-help">Chọn 1–4 tag · Đã chọn {fields.tags.length}/4</p>
+            <p id="tags-help" className="field-help">Chọn 1–4 tag</p>
             {tags.status === 'loading' && <p role="status">Đang tải danh mục tag…</p>}
             {tags.status === 'error' && <div><p role="alert" className="form-error">{tags.message}</p><button type="button" className="secondary-button" onClick={reloadTags}>Thử lại danh mục</button></div>}
-            {tags.status === 'success' && (tags.data.data.length === 0 ? <div><p>Danh mục tag đang trống.</p><button type="button" className="secondary-button" onClick={reloadTags}>Tải lại danh mục</button></div> : <div className="tag-options">
-              {tags.data.data.map((tag) => <label key={tag.id} className={`tag-option${fields.tags.includes(tag.slug) ? ' is-selected' : ''}`}>
-                <input type="checkbox" name="tags" value={tag.slug} checked={fields.tags.includes(tag.slug)}
-                  disabled={fields.tags.length >= 4 && !fields.tags.includes(tag.slug)}
-                  onChange={(event) => update('tags', event.target.checked ? [...fields.tags, tag.slug] : fields.tags.filter((slug) => slug !== tag.slug))} />
-                <span>{tag.name}<small>{tag.slug}</small></span>
-              </label>)}
-            </div>)}
+            {tags.status === 'success' && (tags.data.data.length === 0 ? <div><p>Danh mục tag đang trống.</p><button type="button" className="secondary-button" onClick={reloadTags}>Tải lại danh mục</button></div> :
+              <TagMultiSelect label="Nhãn thuật toán" options={tags.data.data} selected={fields.tags}
+                onChange={(slugs) => update('tags', slugs)} maxSelections={4} />)}
             {errors.tags && <p role="alert" className="field-error" id="studio-error-tags">{errors.tags}</p>}
           </fieldset>
           <div className="studio-fields">
@@ -109,7 +105,7 @@ export default function StudioPage({ auth, onLogout }: { auth: AuthService; onLo
               <p className="field-help" id={`studio-help-${key}`}>{help}</p>
               {errors[key] && <p className="field-error" id={`studio-error-${key}`}>{errors[key]}</p>}
             </div>)}
-            <div className="field full-width">
+            <div className="field">
               <label htmlFor="studio-target_student_id">Học sinh mục tiêu (target_student_id)</label>
               <input id="studio-target_student_id" name="target_student_id" type="text" value={fields.target_student_id}
                 onChange={(event) => update('target_student_id', event.target.value)} aria-invalid={Boolean(errors.target_student_id)}
